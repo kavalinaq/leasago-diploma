@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+
+# Local editor settings
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example
