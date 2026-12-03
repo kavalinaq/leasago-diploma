@@ -16,64 +16,75 @@ const contentTypes = new Map([
   [".webp", "image/webp"],
 ]);
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? "/", "http://localhost");
+export function createStaticServer(
+  staticRoot = root,
+  apiBaseUrl = process.env.API_BASE_URL ?? "",
+) {
+  return createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
 
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    response.writeHead(405).end();
-    return;
-  }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      response.writeHead(405).end();
+      return;
+    }
 
-  if (url.pathname === "/config.js") {
-    response.writeHead(200, {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/javascript; charset=utf-8",
-    });
-    response.end(
-      `window.__LAESAGO_CONFIG__ = ${JSON.stringify({
-        apiBaseUrl: process.env.API_BASE_URL ?? "",
-      })};`,
-    );
-    return;
-  }
+    if (url.pathname === "/config.js") {
+      response.writeHead(200, {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/javascript; charset=utf-8",
+      });
+      response.end(
+        `window.__LAESAGO_CONFIG__ = ${JSON.stringify({
+          apiBaseUrl,
+        })};`,
+      );
+      return;
+    }
 
-  let pathname;
-  try {
-    pathname = decodeURIComponent(url.pathname);
-  } catch {
-    response.writeHead(400).end();
-    return;
-  }
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      response.writeHead(400).end();
+      return;
+    }
 
-  let filePath =
-    pathname === "/"
-      ? path.join(root, "index.html")
-      : path.resolve(root, `.${pathname}`);
-  if (filePath !== path.join(root, "index.html") && !filePath.startsWith(`${root}${path.sep}`)) {
-    response.writeHead(404).end();
-    return;
-  }
-
-  try {
-    if (!(await stat(filePath)).isFile()) filePath = path.join(filePath, "index.html");
-    await stat(filePath);
-  } catch {
-    if (path.extname(url.pathname)) {
+    let filePath =
+      pathname === "/"
+        ? path.join(staticRoot, "index.html")
+        : path.resolve(staticRoot, `.${pathname}`);
+    if (
+      filePath !== path.join(staticRoot, "index.html") &&
+      !filePath.startsWith(`${staticRoot}${path.sep}`)
+    ) {
       response.writeHead(404).end();
       return;
     }
-    filePath = path.join(root, "index.html");
-  }
 
-  response.writeHead(200, {
-    "Cache-Control": "no-cache",
-    "Content-Type": contentTypes.get(path.extname(filePath)) ?? "application/octet-stream",
+    try {
+      if (!(await stat(filePath)).isFile()) filePath = path.join(filePath, "index.html");
+      await stat(filePath);
+    } catch {
+      if (path.extname(url.pathname)) {
+        response.writeHead(404).end();
+        return;
+      }
+      filePath = path.join(staticRoot, "index.html");
+    }
+
+    response.writeHead(200, {
+      "Cache-Control": "no-cache",
+      "Content-Type":
+        contentTypes.get(path.extname(filePath)) ?? "application/octet-stream",
+    });
+    if (request.method === "HEAD") {
+      response.end();
+      return;
+    }
+    createReadStream(filePath).pipe(response);
   });
-  if (request.method === "HEAD") {
-    response.end();
-    return;
-  }
-  createReadStream(filePath).pipe(response);
-});
+}
 
-server.listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  createStaticServer().listen(Number(process.env.PORT ?? 8080), "0.0.0.0");
+}

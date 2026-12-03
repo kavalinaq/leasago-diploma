@@ -48,7 +48,7 @@ describe("getOffers", () => {
   });
 
   it("uses the runtime API URL when configured", async () => {
-    window.__LAESAGO_CONFIG__ = { apiBaseUrl: "http://localhost:8080/" };
+    window.__LAESAGO_CONFIG__ = { apiBaseUrl: "http://localhost:8080///" };
     fetchMock.mockResolvedValue(response([offer]));
 
     await getOffers();

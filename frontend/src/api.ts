@@ -17,7 +17,12 @@ export interface OfferFilters {
 }
 
 function apiUrl(path: string): string {
-  const baseUrl = window.__LAESAGO_CONFIG__?.apiBaseUrl.replace(/\/+$/, "") ?? "";
+  const configuredBaseUrl = window.__LAESAGO_CONFIG__?.apiBaseUrl ?? "";
+  let baseUrlEnd = configuredBaseUrl.length;
+  while (baseUrlEnd > 0 && configuredBaseUrl[baseUrlEnd - 1] === "/") {
+    baseUrlEnd -= 1;
+  }
+  const baseUrl = configuredBaseUrl.slice(0, baseUrlEnd);
   return `${baseUrl}${path}`;
 }
 
