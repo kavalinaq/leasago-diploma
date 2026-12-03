@@ -56,9 +56,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Build backend and generate JaCoCo coverage
+      - name: Run backend tests and generate JaCoCo coverage
         working-directory: backend
-        run: ./gradlew build --no-build-cache
+        run: ./gradlew test --no-build-cache --no-configuration-cache
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -78,5 +78,6 @@ jobs:
           extra_args: |
             -Dsonar.sources=backend/src/main/java,frontend/src
             -Dsonar.tests=backend/src/test/java,frontend/tests
+            -Dsonar.coverage.exclusions=backend/src/test/java/**,frontend/tests/**
             -Dsonar.coverage.jacoco.xmlReportPaths=backend/build/reports/jacoco/test/jacocoTestReport.xml
             -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
