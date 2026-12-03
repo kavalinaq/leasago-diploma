@@ -1,36 +1,32 @@
 # LaesaGo
 
-LaesaGo is a leasing marketplace with a React + TypeScript frontend and a Spring Boot API for offer discovery, favorites, lease applications, and application review.
-
-## Project documentation
-
-- [Backend setup, API, and tests](backend/README.md)
-- [Frontend setup, development, and tests](frontend/README.md)
-- [Python affordability calculation and tests](scoring/README.md)
-
-## Local development
-
-Run the backend and frontend in separate terminals. The component READMEs contain prerequisites and step-by-step instructions:
-
-1. Start the backend using the [backend guide](backend/README.md#run-locally).
-2. Start the frontend using the [frontend guide](frontend/README.md#run-locally).
+LaesaGo is a leasing marketplace coursework project. The browser demo covers the public catalogue and callback form. The API also supports seller offers, favorites, lease applications and initial staff review. The Python affordability calculator runs as a standalone job.
 
 ## Docker demo
 
-The root `compose.yaml` runs the latest GHCR backend and frontend images with PostgreSQL 18. Compose always pulls the `:latest` images:
+Start the published backend and frontend with PostgreSQL 18 from the repository root.
 
 ```sh
 docker compose up -d
 ```
 
-Open the frontend at `http://localhost:5173`. The backend and Swagger UI are available at `http://localhost:8080` and `http://localhost:8080/swagger-ui/index.html`. Demo accounts use the password `change-me` by default; override it with `LAESAGO_DEMO_PASSWORD` in the environment. Stop the demo with `docker compose down`; the database volume is retained.
+Open [the frontend](http://localhost:5173) or [Swagger UI](http://localhost:8080/swagger-ui/index.html). Demo accounts share the default local password `change-me`. Set `LAESAGO_DEMO_PASSWORD` to choose another. `docker compose down` stops the demo and preserves the PostgreSQL volume.
+
+## Development
+
+- [Spring Boot API setup and checks](backend/README.md)
+- [React frontend setup and checks](frontend/README.md)
+- [Python scoring setup and Compose usage](scoring/README.md)
+- [Demo API walkthrough](docs/local-api.md) and [database design](docs/database-design.md)
 
 ## CI and container images
 
-GitHub Actions runs frontend, backend, and scoring checks independently. The SonarQube workflow evaluates frontend LCOV, backend JaCoCo, and Python coverage in one analysis. The component workflows reuse `.github/workflows/publish-container.yml` for image publishing.
+GitHub Actions uses path filters for component checks. The combined SonarCloud analysis consumes Java, TypeScript and Python coverage.
 
-Successful pushes to `main` publish these GHCR images with `latest` and commit-SHA tags:
+Successful component runs on `main` publish commit-SHA and `latest` tags to GHCR.
 
-- Backend: `ghcr.io/kavalinaq/leasago-diploma`, built with Spring Boot Buildpacks.
-- Frontend: `ghcr.io/kavalinaq/leasago-diploma-frontend`, served by a small Node.js static server.
-- The scoring image at `ghcr.io/kavalinaq/leasago-diploma-scoring` runs on demand through [Docker Compose](scoring/README.md#run-the-published-image-with-compose).
+| Component | Image |
+| --- | --- |
+| Backend | `ghcr.io/kavalinaq/leasago-diploma` |
+| Frontend | `ghcr.io/kavalinaq/leasago-diploma-frontend` |
+| Scoring | `ghcr.io/kavalinaq/leasago-diploma-scoring` |

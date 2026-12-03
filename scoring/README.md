@@ -1,40 +1,17 @@
 # Applicant affordability
 
-The module implements the monthly affordability calculations in coursework section 2.6.1 using the Python standard library. The tests run on Python 3.12 and 3.15.
+This standalone Python job implements monthly affordability from coursework §2.6.1. Integration with the Spring application belongs to the risk-review workflow.
 
 - Current debt-to-income is existing monthly debt payments divided by net monthly income, expressed as a percentage.
 - Projected debt-to-income applies the same formula after adding the proposed lease payment to current debt payments.
 - Projected disposable cash subtracts essential expenses, current debt payments and the proposed payment from net income. Count debt payments separately from essential expenses.
 
-From the repository root, call the module with `Decimal` amounts in the same currency.
+## Run the published image with Compose
 
-```python
-from decimal import Decimal
-
-from scoring.affordability import calculate_affordability
-
-result = calculate_affordability(
-    net_monthly_income=Decimal("4000.00"),
-    monthly_essential_expenses=Decimal("1500.00"),
-    monthly_debt_payments=Decimal("600.00"),
-    proposed_monthly_lease_payment=Decimal("800.00"),
-)
-assert result.current_debt_to_income_percent == Decimal("15")
-assert result.projected_debt_to_income_percent == Decimal("35")
-assert result.projected_disposable_cash == Decimal("1100.00")
-```
-
-Inputs follow the backend's `numeric(12,2)` money range and must be finite, nonnegative amounts in whole cents. Pass `None` if income is missing. Missing income leaves all metrics unknown. A reported zero income leaves the ratios unknown and gives a calculable cash balance. Both cases set `requires_review` and provide a reason. Cash can be negative and a debt-to-income ratio can exceed 100%.
-
-Cash results preserve cents. Ratios use 34 significant decimal digits with half-even rounding. Format them for display in the caller.
-
-## Run in Docker
-
-Build and run the image from the repository root.
+Run this example from the repository root.
 
 ```sh
-docker build -t laesago-scoring:local scoring
-docker run --rm -i --network none --read-only laesago-scoring:local <<'JSON'
+docker compose run --rm -T scoring <<'JSON'
 {
   "net_monthly_income": 4000.00,
   "monthly_essential_expenses": 1500.25,
@@ -44,33 +21,18 @@ docker run --rm -i --network none --read-only laesago-scoring:local <<'JSON'
 JSON
 ```
 
-The container reads one JSON object and exits after writing one result to stdout. Send amounts as JSON numbers and use `null` for missing income. Output amounts and percentages are decimal strings, so JSON parsers can preserve their precision. Invalid requests print an error to stderr and exit with status 2. Run `python3 -m scoring` from the repository root to use the same interface outside Docker.
+Both Compose files use the published scoring image. To target the backend Compose project, use `docker compose -f backend/compose.yaml run --rm -T scoring`. Set `LAESAGO_SCORING_IMAGE` to a commit-tagged image to select a version. If the package is private, authenticate Docker to GHCR before pulling.
 
-## Run the published image with Compose
+The job reads one JSON object and writes one result. Send nonnegative amounts in whole cents in the same currency, within the backend's `numeric(12,2)` range. Missing income (`null`) and zero income set `requires_review` with distinct reasons. Missing income leaves all metrics unknown. Zero income leaves both ratios unknown and still produces a cash balance.
 
-Save a request like the example above as `request.json` and run the scoring service directly.
+Metrics are decimal strings or `null`. Cash preserves cents and ratios use 34 significant digits. Invalid requests write an error to stderr and exit with status 2.
 
-```sh
-docker compose run --rm -T scoring < request.json
-```
+## Develop and test
 
-Both Compose files use `ghcr.io/kavalinaq/leasago-diploma-scoring:latest`. Use `docker compose -f backend/compose.yaml` for the backend Compose project. Set `LAESAGO_SCORING_IMAGE` to a commit-tagged image to run a specific version. Sign in to GHCR before pulling if the package is private.
-
-## Tests
-
-Run the synthetic fixtures from the repository root.
+Run `python3 -m scoring` from the repository root to exercise the same interface. For a local image, use `docker build -t laesago-scoring:local scoring` and pipe a JSON request to `docker run --rm -i laesago-scoring:local`.
 
 ```sh
 python3 -m unittest discover -s scoring/tests -v
 ```
 
-Scoring CI runs this suite inside the built image and checks the entry point through both Compose files. On pushes to `main`, CI publishes that image with commit-SHA and `latest` tags.
-
-The SonarQube workflow runs the Python suite with Coverage.py and imports the Cobertura report. To generate the same report locally, run the following in a Python virtual environment from the repository root.
-
-```sh
-python -m pip install --require-hashes --only-binary :all: -r scoring/requirements-ci.txt
-export COVERAGE_RCFILE=scoring/.coveragerc
-python -m coverage run -m unittest discover -s scoring/tests -v
-python -m coverage xml -o scoring/coverage.xml
-```
+Scoring CI tests the built image and both Compose configurations. The [SonarCloud workflow](../.github/workflows/ci-sonarqube.yml) contains the Python coverage commands.
