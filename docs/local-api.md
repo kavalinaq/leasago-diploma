@@ -1,24 +1,23 @@
-# Exercise the leasing API locally
+# Demo API walkthrough
 
-Start Docker, use JDK 25, and run these commands from the repository root in zsh. Choose a password for this local run. The demo profile binds to loopback and seeds four fictional accounts and six offers in the Compose database.
+Start the [local API](../backend/README.md#run-locally) or the [published demo](../README.md#docker-demo). Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and sign in with a demo account and the configured demo password. Swagger UI supplies the CSRF token for writes. Sign out at `/logout` or switch browser profiles to use another account.
 
-```sh
-cd backend
-read -rs 'LAESAGO_DEMO_PASSWORD?Local demo password: '
-export LAESAGO_DEMO_PASSWORD
-./gradlew bootRun --args='--spring.profiles.active=demo'
-```
+## Public endpoints
 
-Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and sign in with a demo username and the password you entered. The [OpenAPI document](http://localhost:8080/v3/api-docs) is also available after sign-in. Swagger UI sends the CSRF cookie value in the request header for writes. For another account, sign out at `/logout` or use a separate browser profile.
+- `GET /api/offers` accepts `brand`, `model`, `minPrice`, `maxPrice`, `page` and `size`. Pages start at zero and the `X-Has-Next-Page` response header indicates whether more results are available.
+- `GET /api/offers/{id}` returns an active offer.
+- `GET /api/contact-requests/csrf` prepares the cookie and header token for `POST /api/contact-requests`. Submit the guest's `name` and `phone` as JSON with both. SMTP acceptance returns `204`.
+
+## Authenticated workflows
 
 | Account | Example |
 | --- | --- |
 | `demo-seller` | Create an offer, update its details and withdraw it using `/api/me/offers`. |
 | `demo-buyer` | Browse active offers, save offer `-1` with `PUT /api/me/favorites/-1`, then submit an application. |
-| `demo-manager` | Open the staff queue and move a submitted application into review, request documents, or refer it for scoring. |
-| `demo-risk` | Open the scoring queue and return a referred application to review with a reason. |
+| `demo-manager` | View `/api/staff/applications`, open review, request documents or refer an application to risk. |
+| `demo-risk` | View referred applications in `/api/staff/applications` and return them to review with a reason. |
 
-### Submit an application
+### Submit and review an application
 
 Send this body to `POST /api/me/applications` as the buyer. It uses the seeded Volvo offer and customer-entered terms. The response includes the application ID, number and submitted status.
 
@@ -26,14 +25,10 @@ Send this body to `POST /api/me/applications` as the buyer. It uses the seeded V
 {"offerId":-1,"leaseTerm":36,"initialPayment":5000,"monthlyIncome":3000,"monthlyExpenses":800}
 ```
 
-### Review the submission
-
 As the manager, use its ID in `PATCH /api/staff/applications/{id}/status` with the following body.
 
 ```json
 {"status":"UnderReview","reason":"Received the customer's application"}
 ```
 
-Managers can move Submitted or DocumentsRequired to UnderReview, then UnderReview to DocumentsRequired or Scoring. Risk managers can move Scoring to UnderReview. Each successful change writes the actor, transition, reason and time to ApplicationComments in the same transaction. Final decisions are deferred until scoring is implemented.
-
-The default profile serves anonymous catalogue reads. The demo password and sign-in provider apply only to the demo profile. Each startup reuses existing demo records, including withdrawn offers. For independent fixtures and a repeatable workflow check, run `./gradlew clean build` from `backend/`.
+Managers can move `Submitted` or `DocumentsRequired` to `UnderReview`, then move `UnderReview` to `DocumentsRequired` or `Scoring`. Risk managers can return `Scoring` to `UnderReview`. Each transition records the actor, reason, statuses and time in `ApplicationComments` in the same transaction. Final decisions are deferred until scoring is implemented.
