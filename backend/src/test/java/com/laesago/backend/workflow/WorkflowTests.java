@@ -1,6 +1,9 @@
 package com.laesago.backend.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 
 import com.laesago.backend.TestcontainersConfiguration;
 import java.net.*;
@@ -14,17 +17,26 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.MailSender;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "laesago.demo.password=test-password")
+    properties = {
+      "laesago.demo.password=test-password",
+      "laesago.contact.from=platform@example.test",
+      "laesago.contact.to=manager@example.test"
+    })
 @ActiveProfiles("demo")
 @Import(TestcontainersConfiguration.class)
 class WorkflowTests {
   @LocalServerPort int port;
   @Autowired JdbcTemplate db;
+  @MockitoBean MailSender mailSender;
   private final ObjectMapper json = new ObjectMapper();
   private static final String OFFER =
       """
@@ -67,6 +79,60 @@ class WorkflowTests {
               .build(),
           HttpResponse.BodyHandlers.ofString());
     }
+  }
+
+  @Test
+  void publicCallbackValidatesInputAndSendsToTheConfiguredManager() throws Exception {
+    String path = "/api/contact-requests";
+    assertThat(callbackRequest(path, "text/plain", "name=Guest").statusCode()).isEqualTo(415);
+    assertThat(
+            callbackRequest(
+                    path,
+                    "application/json",
+                    """
+                    {"name":"Guest","phone":"invalid"}
+                    """)
+                .statusCode())
+        .isEqualTo(400);
+
+    String validRequest =
+        """
+        {"name":"Гость","phone":"+375291234567","to":"other@example.test"}
+        """;
+    assertThat(callbackRequest(path, "application/json", validRequest).statusCode()).isEqualTo(204);
+    var expected = new SimpleMailMessage();
+    expected.setFrom("platform@example.test");
+    expected.setTo("manager@example.test");
+    expected.setSubject("LaesaGo — запрос обратного звонка");
+    expected.setText("Имя: Гость%nТелефон: +375291234567".formatted());
+    verify(mailSender).send(expected);
+
+    doThrow(new MailSendException("SMTP unavailable"))
+        .when(mailSender)
+        .send(any(SimpleMailMessage.class));
+    assertThat(callbackRequest(path, "application/json", validRequest).statusCode()).isEqualTo(503);
+  }
+
+  private HttpResponse<String> callbackRequest(String path, String contentType, String body)
+      throws Exception {
+    var request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", contentType)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+    return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  @Test
+  void demoOffersIncludeImagesAndSpecifications() throws Exception {
+    var guest = new Browser(null);
+    var response = guest.request("GET", "/api/offers?brand=Toyota&model=Corolla", null);
+    assertThat(response.statusCode()).isEqualTo(200);
+    var offers = json.readTree(response.body());
+    assertThat(offers.size()).isEqualTo(1);
+    assertThat(offers.get(0).get("description").asString()).contains("2022", "гибрид", "автомат");
+    assertThat(offers.get(0).get("imageUrl").asString())
+        .isEqualTo("/demo/cars/toyota-corolla.webp");
   }
 
   @Test

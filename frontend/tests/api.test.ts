@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getOffer, getOffers, type Offer } from "../src/api";
+import { getOffer, getOffers, submitContactRequest, type Offer } from "../src/api";
 
 const offer: Offer = {
   id: 1,
@@ -14,10 +14,11 @@ const offer: Offer = {
 
 const fetchMock = vi.fn<typeof fetch>();
 
-function response(body: unknown, status = 200): Response {
+function response(body: unknown, status = 200, headers = new Headers()): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers,
     json: async () => body,
   } as Response;
 }
@@ -34,15 +35,15 @@ afterEach(() => {
 });
 
 describe("getOffers", () => {
-  it("encodes provided filters and requests up to 100 offers", async () => {
-    fetchMock.mockResolvedValue(response([offer]));
+  it("encodes filters and the page, and reads the next-page header", async () => {
+    fetchMock.mockResolvedValue(response([offer], 200, new Headers({ "X-Has-Next-Page": "true" })));
 
     await expect(
-      getOffers({ brand: "Volvo", model: "XC60", maxPrice: "30000" }),
-    ).resolves.toEqual([offer]);
+      getOffers({ brand: "Volvo", model: "XC60", maxPrice: "30000" }, 1),
+    ).resolves.toEqual({ offers: [offer], hasNext: true });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/offers?brand=Volvo&model=XC60&maxPrice=30000&size=100",
+      "/api/offers?page=1&size=12&brand=Volvo&model=XC60&maxPrice=30000",
       { credentials: "include" },
     );
   });
@@ -54,7 +55,7 @@ describe("getOffers", () => {
     await getOffers();
 
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:8080/api/offers?size=100",
+      "http://localhost:8080/api/offers?page=0&size=12",
       { credentials: "include" },
     );
   });
@@ -63,6 +64,28 @@ describe("getOffers", () => {
     fetchMock.mockResolvedValue(response(null, 500));
 
     await expect(getOffers()).rejects.toThrow("Не удалось загрузить каталог");
+  });
+});
+
+describe("submitContactRequest", () => {
+  const request = { name: "Guest", phone: "+375291234567" };
+
+  it("sends a public JSON request and accepts a successful response", async () => {
+    fetchMock.mockResolvedValue(response(null, 204));
+
+    await expect(submitContactRequest(request)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith("/api/contact-requests", {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+  });
+
+  it("reports failed mail delivery", async () => {
+    fetchMock.mockResolvedValue(response(null, 503));
+
+    await expect(submitContactRequest(request)).rejects.toThrow("Не удалось отправить запрос");
   });
 });
 

@@ -35,9 +35,14 @@ class OfferApiTests {
   private final ObjectMapper json = new ObjectMapper();
 
   private HttpResponse<String> get(String path) throws Exception {
+    return get(path, "http://localhost:5173");
+  }
+
+  private HttpResponse<String> get(String path, String origin) throws Exception {
     var request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Accept", "application/json")
+            .header("Origin", origin)
             .GET()
             .build();
     return client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -102,5 +107,30 @@ class OfferApiTests {
 
     var disallowed = preflight("https://example.com");
     assertThat(disallowed.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+  }
+
+  @Test
+  void pageMetadataIsVisibleToTheLocalFrontend() throws Exception {
+    var first = get("/api/offers?brand=Volvo&size=1");
+    var last = get("/api/offers?brand=Volvo&size=1&page=1");
+    assertThat(first.headers().firstValue("X-Has-Next-Page")).contains("true");
+    assertThat(last.headers().firstValue("X-Has-Next-Page")).contains("false");
+    assertThat(first.headers().firstValue("Access-Control-Expose-Headers"))
+        .contains("X-Has-Next-Page");
+  }
+
+  @Test
+  void disabledCallbackDeliveryReturnsServiceUnavailable() throws Exception {
+    var request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/contact-requests"))
+            .header("Content-Type", "application/json")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    """
+                    {"name":"Demo Guest","phone":"+375291234567"}
+                    """))
+            .build();
+    assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
+        .isEqualTo(503);
   }
 }

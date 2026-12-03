@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,7 +21,7 @@ class OfferController {
   }
 
   @GetMapping
-  List<OfferResponse> list(
+  ResponseEntity<List<OfferResponse>> list(
       @RequestParam(required = false) String brand,
       @RequestParam(required = false) String model,
       @RequestParam(required = false) @PositiveOrZero BigDecimal minPrice,
@@ -33,9 +34,10 @@ class OfferController {
     if ((long) page * size > Integer.MAX_VALUE) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page offset is too large");
     }
-    return offers.search(brand, model, minPrice, maxPrice, PageRequest.of(page, size)).stream()
-        .map(PropertyOffer::toResponse)
-        .toList();
+    var results = offers.search(brand, model, minPrice, maxPrice, PageRequest.of(page, size));
+    return ResponseEntity.ok()
+        .header("X-Has-Next-Page", Boolean.toString(results.hasNext()))
+        .body(results.map(PropertyOffer::toResponse).getContent());
   }
 
   @GetMapping("/{id}")

@@ -9,33 +9,39 @@ The backend is a Java 25 Spring Boot API backed by PostgreSQL. It uses Flyway fo
 
 ## Run locally
 
-From the repository root, start PostgreSQL and then the backend with the local and demo profiles:
+Start the demo profile from `backend/`.
 
 ```sh
-docker compose up -d db
 cd backend
-LAESAGO_DEMO_PASSWORD='change-me' ./gradlew bootRun --args='--spring.profiles.active=local,demo'
+LAESAGO_DEMO_PASSWORD='change-me' ./gradlew bootRun --args='--spring.profiles.active=demo'
 ```
 
-The local profile disables Spring Boot's Compose lifecycle so running the backend does not also start the GHCR demo services. PostgreSQL 18 uses the persistent `postgres-data` volume. The demo profile seeds a Volvo XC60 offer and creates four accounts that share the password assigned to `LAESAGO_DEMO_PASSWORD`; use a local-only value and do not commit it.
+Spring Boot starts PostgreSQL 18 using `backend/compose.yaml` and discovers its published port. The demo profile seeds six catalogue offers and four fictional accounts with the password assigned to `LAESAGO_DEMO_PASSWORD`. Use a local-only password.
 
-The local profile enables CORS for the Vite development and preview origins. The API listens at `http://localhost:8080`. Check its health at `http://localhost:8080/actuator/health`. Demo mode binds the server to localhost and enables Swagger UI at `http://localhost:8080/swagger-ui/index.html`.
+The demo API binds to localhost on port 8080 and enables Swagger UI at `http://localhost:8080/swagger-ui/index.html`. Check its health at `http://localhost:8080/actuator/health`. Vite proxies local API calls. The root GHCR demo uses the additional `local` profile for CORS and supplies the database connection directly.
 
 ## API
 
-Public offer browsing:
+### Public endpoints
 
-- `GET /api/offers`
+- `GET /api/offers` returns the page as a JSON array and exposes `X-Has-Next-Page`.
 - `GET /api/offers/{id}`
+- `POST /api/contact-requests` accepts a JSON name and phone number and returns `204` after SMTP accepts the request.
 
-Authenticated APIs:
+### Authenticated endpoints
 
 - Seller offers: `/api/me/offers`
 - Favorites: `/api/me/favorites`
 - Lease applications: `/api/me/applications`
 - Staff application review: `/api/staff/applications`
 
-Demo account names are `demo-seller`, `demo-buyer`, `demo-manager`, and `demo-risk`. The frontend currently uses the public offer browsing endpoints.
+Demo account names are `demo-seller`, `demo-buyer`, `demo-manager`, and `demo-risk`.
+
+### Callback email
+
+Set `LAESAGO_CONTACT_FROM` to an authorized sender and `LAESAGO_CONTACT_TO` to the manager mailbox. Set `SPRING_MAIL_HOST` and `SPRING_MAIL_PORT` for the relay. Supply `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` and the relay's TLS settings when required. Use an SMTP capture server for local testing.
+
+Export the settings before `bootRun` or put them in the ignored `.env.smtp` file at the repository root for the GHCR demo. The endpoint returns `503` when delivery is unconfigured or fails. Requests go directly to the configured mailbox.
 
 ## Build and tests
 

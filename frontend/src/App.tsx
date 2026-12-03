@@ -1,32 +1,35 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getOffer, getOffers, type Offer } from "./api";
+import ContactForm from "./ContactForm";
 
 const currency = new Intl.NumberFormat("ru-BY", {
   style: "currency",
   currency: "BYN",
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
+
+const emptyFilters = { brand: "", model: "", minPrice: "", maxPrice: "" };
 
 function App() {
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [filters, setFilters] = useState({
-    brand: "",
-    model: "",
-    minPrice: "",
-    maxPrice: "",
-  });
-  const [activeFilters, setActiveFilters] = useState(filters);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [search, setSearch] = useState({ filters: emptyFilters, page: 0 });
 
   useEffect(() => {
     let active = true;
 
-    getOffers(activeFilters)
-      .then((items) => {
-        if (active) setOffers(items);
+    getOffers(search.filters, search.page)
+      .then((result) => {
+        if (active) {
+          setOffers(result.offers);
+          setHasNext(result.hasNext);
+        }
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -44,7 +47,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [activeFilters]);
+  }, [search]);
 
   async function openOffer(id: number) {
     setSelectedOffer(null);
@@ -72,17 +75,18 @@ function App() {
       setError("Цена «от» не может быть выше цены «до».");
       return;
     }
-    setLoading(true);
-    setError("");
-    setActiveFilters({ ...filters });
+    loadPage(filters, 0);
   }
 
   function clearFilters() {
-    const empty = { brand: "", model: "", minPrice: "", maxPrice: "" };
+    setFilters(emptyFilters);
+    loadPage(emptyFilters, 0);
+  }
+
+  function loadPage(nextFilters: typeof emptyFilters, page: number) {
     setLoading(true);
     setError("");
-    setFilters(empty);
-    setActiveFilters(empty);
+    setSearch({ filters: nextFilters, page });
   }
 
   return (
@@ -183,6 +187,7 @@ function App() {
               <input
                 type="number"
                 min="0"
+                step="0.01"
                 value={filters.minPrice}
                 onChange={(event) =>
                   setFilters({ ...filters, minPrice: event.target.value })
@@ -195,6 +200,7 @@ function App() {
               <input
                 type="number"
                 min="0"
+                step="0.01"
                 value={filters.maxPrice}
                 onChange={(event) =>
                   setFilters({ ...filters, maxPrice: event.target.value })
@@ -211,11 +217,7 @@ function App() {
             <div className="notice error-notice" role="alert">
               <span>{error}</span>
               <button
-                onClick={() => {
-                  setLoading(true);
-                  setError("");
-                  setActiveFilters({ ...activeFilters });
-                }}
+                onClick={() => loadPage(search.filters, search.page)}
               >
                 Обновить
               </button>
@@ -228,7 +230,7 @@ function App() {
             <div className="catalog-message empty-state">
               <span className="empty-icon" aria-hidden="true">⌕</span>
               <h3>Пока ничего не нашлось</h3>
-              <p>Попробуйте изменить параметры поиска.</p>
+                <p>{search.page > 0 ? "Перейдите на предыдущую страницу." : "Попробуйте изменить параметры поиска."}</p>
               <button className="text-button" onClick={clearFilters}>Сбросить фильтры</button>
             </div>
           ) : (
@@ -240,12 +242,8 @@ function App() {
                     onClick={() => void openOffer(offer.id)}
                     aria-label={`Подробнее: ${offer.title}`}
                   >
-                    {offer.imageUrl ? (
-                      <img src={offer.imageUrl} alt={offer.title} />
-                    ) : (
-                      <CarIllustration />
-                    )}
-                    <span className="offer-category">{offer.category || "Автомобиль"}</span>
+                    <OfferImage offer={offer} />
+                    <span className="offer-category">{offer.category === "Car" ? "Автомобиль" : offer.category || "Автомобиль"}</span>
                     <span className="visual-arrow" aria-hidden="true">↗</span>
                   </button>
                   <div className="offer-content">
@@ -270,6 +268,27 @@ function App() {
               ))}
             </div>
           )}
+          {(search.page > 0 || hasNext) && (
+            <nav className="catalog-pages" aria-label="Страницы каталога">
+              <button
+                type="button"
+                className="text-button"
+                disabled={loading || search.page === 0}
+                onClick={() => loadPage(search.filters, search.page - 1)}
+              >
+                Назад
+              </button>
+              <span>Страница {search.page + 1}</span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={loading || !hasNext || Boolean(error)}
+                onClick={() => loadPage(search.filters, search.page + 1)}
+              >
+                Далее
+              </button>
+            </nav>
+          )}
         </section>
 
         <section className="how-section" id="how-it-works">
@@ -289,9 +308,10 @@ function App() {
             </div>
           </div>
         </section>
+        <ContactForm />
       </main>
 
-      <footer id="contacts">
+      <footer>
         <a className="wordmark footer-brand" href="#">
           <span className="wordmark-icon" aria-hidden="true">L</span>
           LaesaGo
@@ -318,11 +338,7 @@ function App() {
             ) : selectedOffer ? (
               <>
                 <div className="modal-visual">
-                  {selectedOffer.imageUrl ? (
-                    <img src={selectedOffer.imageUrl} alt={selectedOffer.title} />
-                  ) : (
-                    <CarIllustration />
-                  )}
+                  <OfferImage offer={selectedOffer} />
                 </div>
                 <p className="offer-make">
                   {[selectedOffer.brand, selectedOffer.model].filter(Boolean).join(" ")}
@@ -336,15 +352,29 @@ function App() {
                   <strong>{currency.format(selectedOffer.price)}</strong>
                 </div>
                 <p className="modal-note">
-                  Условия лизинга рассчитываются индивидуально. Оставьте заявку, чтобы
-                  обсудить предложение с менеджером.
+                  Условия лизинга рассчитываются индивидуально.
                 </p>
+                <a className="details-button" href="#contacts" onClick={() => setSelectedOffer(null)}>
+                  Заказать звонок <span aria-hidden="true">↗</span>
+                </a>
               </>
             ) : null}
           </section>
         </div>
       )}
     </>
+  );
+}
+
+function OfferImage({ offer }: Readonly<{ offer: Offer }>) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  if (!offer.imageUrl || offer.imageUrl === failedUrl) {
+    return <CarIllustration />;
+  }
+
+  return (
+    <img src={offer.imageUrl} alt={offer.title} onError={() => setFailedUrl(offer.imageUrl)} />
   );
 }
 
