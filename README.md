@@ -19,7 +19,7 @@ In terminal 2, start the frontend from the repository root:
 
 ```sh
 cd frontend
-npm install
+npm ci --ignore-scripts
 npm run dev
 ```
 
@@ -48,9 +48,10 @@ Frontend:
 
 ```sh
 cd frontend
-npm ci
+npm ci --ignore-scripts
 npm run lint
 npm run build
+npm run test:coverage
 ```
 
 GitHub Actions runs the frontend checks when `frontend/` or its workflow changes; the backend workflow runs independently for `backend/` changes.

@@ -293,13 +293,12 @@ function App() {
       </footer>
 
       {(selectedOffer || detailLoading) && (
-        <div className="modal-backdrop" onMouseDown={() => setSelectedOffer(null)}>
+        <div className="modal-backdrop">
           <section
             className="offer-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
-            onMouseDown={(event) => event.stopPropagation()}
           >
             <button
               className="modal-close"
