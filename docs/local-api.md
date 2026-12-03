@@ -1,6 +1,6 @@
 # Exercise the leasing API locally
 
-Start Docker, use JDK 25, and run these commands from the repository root in zsh. Choose a password for this local run. The demo profile binds to loopback and seeds four fictional accounts and one offer in the Compose database.
+Start Docker, use JDK 25, and run these commands from the repository root in zsh. Choose a password for this local run. The demo profile binds to loopback and seeds four fictional accounts and six offers in the Compose database.
 
 ```sh
 cd backend

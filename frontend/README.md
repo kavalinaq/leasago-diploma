@@ -1,6 +1,6 @@
 # LaesaGo Frontend
 
-The frontend is a React + TypeScript application built with Vite. It currently provides the public landing page, catalogue filters, and offer details.
+The frontend is a React + TypeScript application built with Vite. It provides the public landing page, catalogue filters, pagination, offer details, and a guest callback form. The form requires [SMTP configuration](../backend/README.md#callback-email) on the backend.
 
 ## Prerequisites
 

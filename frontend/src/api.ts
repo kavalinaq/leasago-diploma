@@ -16,6 +16,16 @@ export interface OfferFilters {
   maxPrice?: string;
 }
 
+export interface OfferPage {
+  offers: Offer[];
+  hasNext: boolean;
+}
+
+export interface ContactRequest {
+  name: string;
+  phone: string;
+}
+
 function apiUrl(path: string): string {
   const configuredBaseUrl = window.__LAESAGO_CONFIG__?.apiBaseUrl ?? "";
   let baseUrlEnd = configuredBaseUrl.length;
@@ -26,20 +36,21 @@ function apiUrl(path: string): string {
   return `${baseUrl}${path}`;
 }
 
-export async function getOffers(filters: OfferFilters = {}): Promise<Offer[]> {
-  const params = new URLSearchParams();
+export async function getOffers(filters: OfferFilters = {}, page = 0): Promise<OfferPage> {
+  const params = new URLSearchParams({ page: String(page), size: "12" });
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value);
   }
-  params.set("size", "100");
-
   const response = await fetch(apiUrl(`/api/offers?${params.toString()}`), {
     credentials: "include",
   });
   if (!response.ok) {
     throw new Error("Не удалось загрузить каталог. Попробуйте ещё раз.");
   }
-  return response.json() as Promise<Offer[]>;
+  return {
+    offers: (await response.json()) as Offer[],
+    hasNext: response.headers.get("X-Has-Next-Page") === "true",
+  };
 }
 
 export async function getOffer(id: number): Promise<Offer> {
@@ -53,4 +64,24 @@ export async function getOffer(id: number): Promise<Offer> {
     throw new Error("Не удалось загрузить объявление. Попробуйте ещё раз.");
   }
   return response.json() as Promise<Offer>;
+}
+
+export async function submitContactRequest(input: ContactRequest): Promise<void> {
+  const csrfResponse = await fetch(apiUrl("/api/contact-requests/csrf"), {
+    credentials: "include",
+  });
+  if (!csrfResponse.ok) {
+    throw new Error("Не удалось подготовить отправку запроса.");
+  }
+  const csrf = (await csrfResponse.json()) as { headerName: string; token: string };
+
+  const response = await fetch(apiUrl("/api/contact-requests"), {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error("Не удалось отправить запрос. Попробуйте ещё раз.");
+  }
 }

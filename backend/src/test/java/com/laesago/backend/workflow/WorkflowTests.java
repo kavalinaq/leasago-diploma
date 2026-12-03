@@ -1,6 +1,9 @@
 package com.laesago.backend.workflow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 
 import com.laesago.backend.TestcontainersConfiguration;
 import java.net.*;
@@ -14,17 +17,26 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.MailSender;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "laesago.demo.password=test-password")
+    properties = {
+      "laesago.demo.password=test-password",
+      "laesago.contact.from=platform@example.test",
+      "laesago.contact.to=manager@example.test"
+    })
 @ActiveProfiles("demo")
 @Import(TestcontainersConfiguration.class)
 class WorkflowTests {
   @LocalServerPort int port;
   @Autowired JdbcTemplate db;
+  @MockitoBean MailSender mailSender;
   private final ObjectMapper json = new ObjectMapper();
   private static final String OFFER =
       """
@@ -67,6 +79,85 @@ class WorkflowTests {
               .build(),
           HttpResponse.BodyHandlers.ofString());
     }
+  }
+
+  @Test
+  void publicCallbackValidatesInputAndSendsToTheConfiguredManager() throws Exception {
+    String path = "/api/contact-requests";
+    String validRequest =
+        """
+        {"name":"Гость","phone":"+375291234567","to":"other@example.test"}
+        """;
+    var client =
+        HttpClient.newBuilder()
+            .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+            .build();
+    var endpoint = URI.create("http://localhost:" + port + path);
+    var tokenResponse =
+        client.send(
+            HttpRequest.newBuilder(URI.create(endpoint + "/csrf")).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(tokenResponse.statusCode()).isEqualTo(200);
+    assertThat(tokenResponse.headers().firstValue("Cache-Control")).contains("no-store");
+    var csrf = json.readTree(tokenResponse.body());
+    String headerName = csrf.get("headerName").asString();
+    String token = csrf.get("token").asString();
+    var withoutHeader =
+        HttpRequest.newBuilder(endpoint)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(validRequest))
+            .build();
+    assertThat(client.send(withoutHeader, HttpResponse.BodyHandlers.discarding()).statusCode())
+        .isEqualTo(403);
+
+    var withCsrf = HttpRequest.newBuilder(endpoint).header(headerName, token);
+    assertThat(callbackRequest(client, withCsrf, "text/plain", "name=Guest")).isEqualTo(415);
+    assertThat(
+            callbackRequest(
+                client,
+                withCsrf,
+                "application/json",
+                """
+                {"name":"Guest","phone":"invalid"}
+                """))
+        .isEqualTo(400);
+
+    assertThat(callbackRequest(client, withCsrf, "application/json", validRequest)).isEqualTo(204);
+    var expected = new SimpleMailMessage();
+    expected.setFrom("platform@example.test");
+    expected.setTo("manager@example.test");
+    expected.setSubject("LaesaGo — запрос обратного звонка");
+    expected.setText("Имя: Гость%nТелефон: +375291234567".formatted());
+    verify(mailSender).send(expected);
+
+    doThrow(new MailSendException("SMTP unavailable"))
+        .when(mailSender)
+        .send(any(SimpleMailMessage.class));
+    assertThat(callbackRequest(client, withCsrf, "application/json", validRequest)).isEqualTo(503);
+  }
+
+  private int callbackRequest(
+      HttpClient client, HttpRequest.Builder request, String contentType, String body)
+      throws Exception {
+    var post =
+        request
+            .copy()
+            .header("Content-Type", contentType)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+    return client.send(post, HttpResponse.BodyHandlers.discarding()).statusCode();
+  }
+
+  @Test
+  void demoOffersIncludeImagesAndSpecifications() throws Exception {
+    var guest = new Browser(null);
+    var response = guest.request("GET", "/api/offers?brand=Toyota&model=Corolla", null);
+    assertThat(response.statusCode()).isEqualTo(200);
+    var offers = json.readTree(response.body());
+    assertThat(offers.size()).isEqualTo(1);
+    assertThat(offers.get(0).get("description").asString()).contains("2022", "гибрид", "автомат");
+    assertThat(offers.get(0).get("imageUrl").asString())
+        .isEqualTo("/demo/cars/toyota-corolla.webp");
   }
 
   @Test
