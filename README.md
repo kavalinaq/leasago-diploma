@@ -6,6 +6,7 @@ LaesaGo is a leasing marketplace with a React + TypeScript frontend and a Spring
 
 - [Backend setup, API, and tests](backend/README.md)
 - [Frontend setup, development, and tests](frontend/README.md)
+- [Python affordability calculation and tests](scoring/README.md)
 
 ## Local development
 
