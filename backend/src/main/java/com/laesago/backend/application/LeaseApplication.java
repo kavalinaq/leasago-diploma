@@ -26,7 +26,7 @@ class LeaseApplication {
   private PropertyOffer offer;
 
   private String applicationNumber;
-  private int leaseTerm;
+  private Integer leaseTerm;
   private BigDecimal initialPayment;
   private BigDecimal monthlyIncome;
   private BigDecimal monthlyExpenses;
@@ -71,8 +71,8 @@ class LeaseApplication {
   record View(
       long id,
       String applicationNumber,
-      long offerId,
-      int leaseTerm,
+      Long offerId,
+      Integer leaseTerm,
       BigDecimal initialPayment,
       BigDecimal monthlyIncome,
       BigDecimal monthlyExpenses,
@@ -84,7 +84,7 @@ class LeaseApplication {
     return new View(
         id,
         applicationNumber,
-        offer.getId(),
+        offer == null ? null : offer.getId(),
         leaseTerm,
         initialPayment,
         monthlyIncome,
