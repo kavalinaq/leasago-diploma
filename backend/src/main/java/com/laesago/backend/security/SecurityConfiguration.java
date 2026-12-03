@@ -11,7 +11,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -26,12 +25,7 @@ class SecurityConfiguration {
   @Bean
   SecurityFilterChain applicationSecurity(HttpSecurity http) {
     return http.cors(withDefaults())
-        .csrf(csrf ->
-            csrf.spa()
-                .ignoringRequestMatchers(
-                    // This public JSON endpoint does not use a session or act on a user's behalf.
-                    PathPatternRequestMatcher.withDefaults()
-                        .matcher(HttpMethod.POST, CONTACT_REQUESTS)))
+        .csrf(csrf -> csrf.spa())
         .authorizeHttpRequests(auth ->
             auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                 .permitAll()
@@ -41,6 +35,7 @@ class SecurityConfiguration {
                     HttpMethod.GET,
                     "/api/offers",
                     "/api/offers/{id}",
+                    CONTACT_REQUESTS + "/csrf",
                     "/actuator/health",
                     "/actuator/health/**")
                 .permitAll()

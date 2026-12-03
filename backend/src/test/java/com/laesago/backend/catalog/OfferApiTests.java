@@ -3,6 +3,8 @@ package com.laesago.backend.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.laesago.backend.TestcontainersConfiguration;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -121,8 +123,19 @@ class OfferApiTests {
 
   @Test
   void disabledCallbackDeliveryReturnsServiceUnavailable() throws Exception {
+    var callbackClient =
+        HttpClient.newBuilder()
+            .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+            .build();
+    var endpoint = "http://localhost:" + port + "/api/contact-requests";
+    var csrfResponse =
+        callbackClient.send(
+            HttpRequest.newBuilder(URI.create(endpoint + "/csrf")).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    var csrf = json.readTree(csrfResponse.body());
     var request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/contact-requests"))
+        HttpRequest.newBuilder(URI.create(endpoint))
+            .header(csrf.get("headerName").asString(), csrf.get("token").asString())
             .header("Content-Type", "application/json")
             .POST(
                 HttpRequest.BodyPublishers.ofString(
@@ -130,7 +143,7 @@ class OfferApiTests {
                     {"name":"Demo Guest","phone":"+375291234567"}
                     """))
             .build();
-    assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
+    assertThat(callbackClient.send(request, HttpResponse.BodyHandlers.discarding()).statusCode())
         .isEqualTo(503);
   }
 }

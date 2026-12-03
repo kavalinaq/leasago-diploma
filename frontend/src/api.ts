@@ -67,10 +67,18 @@ export async function getOffer(id: number): Promise<Offer> {
 }
 
 export async function submitContactRequest(input: ContactRequest): Promise<void> {
+  const csrfResponse = await fetch(apiUrl("/api/contact-requests/csrf"), {
+    credentials: "include",
+  });
+  if (!csrfResponse.ok) {
+    throw new Error("Не удалось подготовить отправку запроса.");
+  }
+  const csrf = (await csrfResponse.json()) as { headerName: string; token: string };
+
   const response = await fetch(apiUrl("/api/contact-requests"), {
     method: "POST",
-    credentials: "omit",
-    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
     body: JSON.stringify(input),
   });
   if (!response.ok) {

@@ -26,7 +26,8 @@ The demo API binds to localhost on port 8080 and enables Swagger UI at `http://l
 
 - `GET /api/offers` returns the page as a JSON array and exposes `X-Has-Next-Page`.
 - `GET /api/offers/{id}`
-- `POST /api/contact-requests` accepts a JSON name and phone number and returns `204` after SMTP accepts the request.
+- `GET /api/contact-requests/csrf` prepares a CSRF cookie and returns its request header name and token.
+- `POST /api/contact-requests` accepts a JSON name and phone number with the CSRF cookie and header. It returns `204` after SMTP accepts the request.
 
 ### Authenticated endpoints
 

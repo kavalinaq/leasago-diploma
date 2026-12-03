@@ -69,23 +69,34 @@ describe("getOffers", () => {
 
 describe("submitContactRequest", () => {
   const request = { name: "Guest", phone: "+375291234567" };
+  const csrf = { headerName: "X-XSRF-TOKEN", token: "test-token" };
 
-  it("sends a public JSON request and accepts a successful response", async () => {
-    fetchMock.mockResolvedValue(response(null, 204));
+  it("fetches a CSRF token and sends it with the JSON request", async () => {
+    fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 204));
 
     await expect(submitContactRequest(request)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/contact-requests/csrf", {
+      credentials: "include",
+    });
     expect(fetchMock).toHaveBeenCalledWith("/api/contact-requests", {
       method: "POST",
-      credentials: "omit",
-      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": "test-token" },
       body: JSON.stringify(request),
     });
   });
 
   it("reports failed mail delivery", async () => {
-    fetchMock.mockResolvedValue(response(null, 503));
+    fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 503));
 
     await expect(submitContactRequest(request)).rejects.toThrow("Не удалось отправить запрос");
+  });
+
+  it("does not submit if CSRF preparation fails", async () => {
+    fetchMock.mockResolvedValueOnce(response(null, 503));
+
+    await expect(submitContactRequest(request)).rejects.toThrow("Не удалось подготовить отправку");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

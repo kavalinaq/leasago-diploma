@@ -84,22 +84,45 @@ class WorkflowTests {
   @Test
   void publicCallbackValidatesInputAndSendsToTheConfiguredManager() throws Exception {
     String path = "/api/contact-requests";
-    assertThat(callbackRequest(path, "text/plain", "name=Guest").statusCode()).isEqualTo(415);
-    assertThat(
-            callbackRequest(
-                    path,
-                    "application/json",
-                    """
-                    {"name":"Guest","phone":"invalid"}
-                    """)
-                .statusCode())
-        .isEqualTo(400);
-
     String validRequest =
         """
         {"name":"Гость","phone":"+375291234567","to":"other@example.test"}
         """;
-    assertThat(callbackRequest(path, "application/json", validRequest).statusCode()).isEqualTo(204);
+    var client =
+        HttpClient.newBuilder()
+            .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+            .build();
+    var endpoint = URI.create("http://localhost:" + port + path);
+    var tokenResponse =
+        client.send(
+            HttpRequest.newBuilder(URI.create(endpoint + "/csrf")).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertThat(tokenResponse.statusCode()).isEqualTo(200);
+    assertThat(tokenResponse.headers().firstValue("Cache-Control")).contains("no-store");
+    var csrf = json.readTree(tokenResponse.body());
+    String headerName = csrf.get("headerName").asString();
+    String token = csrf.get("token").asString();
+    var withoutHeader =
+        HttpRequest.newBuilder(endpoint)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(validRequest))
+            .build();
+    assertThat(client.send(withoutHeader, HttpResponse.BodyHandlers.discarding()).statusCode())
+        .isEqualTo(403);
+
+    var withCsrf = HttpRequest.newBuilder(endpoint).header(headerName, token);
+    assertThat(callbackRequest(client, withCsrf, "text/plain", "name=Guest")).isEqualTo(415);
+    assertThat(
+            callbackRequest(
+                client,
+                withCsrf,
+                "application/json",
+                """
+                {"name":"Guest","phone":"invalid"}
+                """))
+        .isEqualTo(400);
+
+    assertThat(callbackRequest(client, withCsrf, "application/json", validRequest)).isEqualTo(204);
     var expected = new SimpleMailMessage();
     expected.setFrom("platform@example.test");
     expected.setTo("manager@example.test");
@@ -110,17 +133,19 @@ class WorkflowTests {
     doThrow(new MailSendException("SMTP unavailable"))
         .when(mailSender)
         .send(any(SimpleMailMessage.class));
-    assertThat(callbackRequest(path, "application/json", validRequest).statusCode()).isEqualTo(503);
+    assertThat(callbackRequest(client, withCsrf, "application/json", validRequest)).isEqualTo(503);
   }
 
-  private HttpResponse<String> callbackRequest(String path, String contentType, String body)
+  private int callbackRequest(
+      HttpClient client, HttpRequest.Builder request, String contentType, String body)
       throws Exception {
-    var request =
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+    var post =
+        request
+            .copy()
             .header("Content-Type", contentType)
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build();
-    return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    return client.send(post, HttpResponse.BodyHandlers.discarding()).statusCode();
   }
 
   @Test
