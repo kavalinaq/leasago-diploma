@@ -27,9 +27,10 @@ Open the frontend at `http://localhost:5173`. The backend and Swagger UI are ava
 
 ## CI and container images
 
-GitHub Actions runs frontend and backend checks independently. A dedicated workflow analyzes both components together for SonarQube, so their coverage reports are evaluated in one analysis. The component workflows reuse `.github/workflows/publish-container.yml` for image publishing.
+GitHub Actions runs frontend, backend, and scoring checks independently. A dedicated workflow analyzes frontend and backend together for SonarQube, so their coverage reports are evaluated in one analysis. The component workflows reuse `.github/workflows/publish-container.yml` for image publishing.
 
 Successful pushes to `main` publish these GHCR images with `latest` and commit-SHA tags:
 
 - Backend: `ghcr.io/kavalinaq/leasago-diploma`, built with Spring Boot Buildpacks.
 - Frontend: `ghcr.io/kavalinaq/leasago-diploma-frontend`, served by a small Node.js static server.
+- The scoring image at `ghcr.io/kavalinaq/leasago-diploma-scoring` runs on demand through [Docker Compose](scoring/README.md#run-the-published-image-with-compose).

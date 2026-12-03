@@ -17,5 +17,10 @@ services:
       timeout: 3s
       retries: 20
 
+  scoring:
+    extends:
+      file: ../compose.yaml
+      service: scoring
+
 volumes:
   postgres-data:

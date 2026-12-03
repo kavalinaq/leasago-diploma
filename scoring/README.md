@@ -46,6 +46,16 @@ JSON
 
 The container reads one JSON object and exits after writing one result to stdout. Send amounts as JSON numbers and use `null` for missing income. Output amounts and percentages are decimal strings, so JSON parsers can preserve their precision. Invalid requests print an error to stderr and exit with status 2. Run `python3 -m scoring` from the repository root to use the same interface outside Docker.
 
+## Run the published image with Compose
+
+Save a request like the example above as `request.json` and run the scoring service directly.
+
+```sh
+docker compose run --rm -T scoring < request.json
+```
+
+Both Compose files use `ghcr.io/kavalinaq/leasago-diploma-scoring:latest`. Use `docker compose -f backend/compose.yaml` for the backend Compose project. Set `LAESAGO_SCORING_IMAGE` to a commit-tagged image to run a specific version. Sign in to GHCR before pulling if the package is private.
+
 ## Tests
 
 Run the synthetic fixtures from the repository root.
@@ -53,3 +63,5 @@ Run the synthetic fixtures from the repository root.
 ```sh
 python3 -m unittest discover -s scoring/tests -v
 ```
+
+Scoring CI runs this suite inside the built image and checks the entry point through both Compose files. On pushes to `main`, CI publishes that image with commit-SHA and `latest` tags.

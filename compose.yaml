@@ -46,5 +46,14 @@ services:
     ports:
       - "127.0.0.1:5173:8080"
 
+  scoring:
+    image: ${LAESAGO_SCORING_IMAGE:-ghcr.io/kavalinaq/leasago-diploma-scoring:latest}
+    platform: linux/amd64
+    pull_policy: always
+    profiles: [scoring]
+    stdin_open: true
+    network_mode: none
+    read_only: true
+
 volumes:
   postgres-data:
