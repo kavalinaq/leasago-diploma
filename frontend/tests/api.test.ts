@@ -23,10 +23,12 @@ function response(body: unknown, status = 200): Response {
 }
 
 beforeEach(() => {
+  window.__LAESAGO_CONFIG__ = undefined;
   vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
+  window.__LAESAGO_CONFIG__ = undefined;
   vi.unstubAllGlobals();
   fetchMock.mockReset();
 });
@@ -41,6 +43,19 @@ describe("getOffers", () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/offers?brand=Volvo&model=XC60&maxPrice=30000&size=100",
+      { credentials: "include" },
+    );
+  });
+
+  it("uses the runtime API URL when configured", async () => {
+    window.__LAESAGO_CONFIG__ = { apiBaseUrl: "http://localhost:8080/" };
+    fetchMock.mockResolvedValue(response([offer]));
+
+    await getOffers();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8080/api/offers?size=100",
+      { credentials: "include" },
     );
   });
 
@@ -56,7 +71,9 @@ describe("getOffer", () => {
     fetchMock.mockResolvedValue(response(offer));
 
     await expect(getOffer(1)).resolves.toEqual(offer);
-    expect(fetchMock).toHaveBeenCalledWith("/api/offers/1");
+    expect(fetchMock).toHaveBeenCalledWith("/api/offers/1", {
+      credentials: "include",
+    });
   });
 
   it("reports missing offers separately", async () => {

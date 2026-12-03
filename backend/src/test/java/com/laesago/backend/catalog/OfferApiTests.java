@@ -12,11 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
+@ActiveProfiles("local")
 @Sql(
     executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS,
     statements =
@@ -37,6 +39,16 @@ class OfferApiTests {
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Accept", "application/json")
             .GET()
+            .build();
+    return client.send(request, HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> preflight(String origin) throws Exception {
+    var request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/offers"))
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "GET")
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
             .build();
     return client.send(request, HttpResponse.BodyHandlers.ofString());
   }
@@ -79,5 +91,16 @@ class OfferApiTests {
     }
     assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
     assertThat(get("/actuator/env").statusCode()).isEqualTo(401);
+  }
+
+  @Test
+  void localFrontendCanMakeCorsPreflightRequests() throws Exception {
+    var allowed = preflight("http://localhost:5173");
+    assertThat(allowed.statusCode()).isEqualTo(200);
+    assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin"))
+        .contains("http://localhost:5173");
+
+    var disallowed = preflight("https://example.com");
+    assertThat(disallowed.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
   }
 }

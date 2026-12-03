@@ -9,16 +9,17 @@ The backend is a Java 25 Spring Boot API backed by PostgreSQL. It uses Flyway fo
 
 ## Run locally
 
-From the repository root, start the demo profile:
+From the repository root, start PostgreSQL and then the backend with the local and demo profiles:
 
 ```sh
+docker compose up -d db
 cd backend
-LAESAGO_DEMO_PASSWORD='change-me' ./gradlew bootRun --args='--spring.profiles.active=demo'
+LAESAGO_DEMO_PASSWORD='change-me' ./gradlew bootRun --args='--spring.profiles.active=local,demo'
 ```
 
-Spring Boot starts PostgreSQL 18 from `compose.yaml` and discovers its local port and credentials. The database uses the persistent `postgres-data` volume. The demo profile seeds a Volvo XC60 offer and creates four accounts that share the password assigned to `LAESAGO_DEMO_PASSWORD`; use a local-only value and do not commit it.
+The local profile disables Spring Boot's Compose lifecycle so running the backend does not also start the GHCR demo services. PostgreSQL 18 uses the persistent `postgres-data` volume. The demo profile seeds a Volvo XC60 offer and creates four accounts that share the password assigned to `LAESAGO_DEMO_PASSWORD`; use a local-only value and do not commit it.
 
-The API listens at `http://localhost:8080`. Check its health at `http://localhost:8080/actuator/health`. Demo mode binds the server to localhost and enables Swagger UI at `http://localhost:8080/swagger-ui/index.html`.
+The local profile enables CORS for the Vite development and preview origins. The API listens at `http://localhost:8080`. Check its health at `http://localhost:8080/actuator/health`. Demo mode binds the server to localhost and enables Swagger UI at `http://localhost:8080/swagger-ui/index.html`.
 
 ## API
 

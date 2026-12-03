@@ -14,6 +14,16 @@ Run the backend and frontend in separate terminals. The component READMEs contai
 1. Start the backend using the [backend guide](backend/README.md#run-locally).
 2. Start the frontend using the [frontend guide](frontend/README.md#run-locally).
 
+## Docker demo
+
+The root `compose.yaml` runs the latest GHCR backend and frontend images with PostgreSQL 18. Compose always pulls the `:latest` images:
+
+```sh
+docker compose up -d
+```
+
+Open the frontend at `http://localhost:5173`. The backend and Swagger UI are available at `http://localhost:8080` and `http://localhost:8080/swagger-ui/index.html`. Demo accounts use the password `change-me` by default; override it with `LAESAGO_DEMO_PASSWORD` in the environment. Stop the demo with `docker compose down`; the database volume is retained.
+
 ## CI and container images
 
 GitHub Actions runs frontend and backend checks independently. A dedicated workflow analyzes both components together for SonarQube, so their coverage reports are evaluated in one analysis. The component workflows reuse `.github/workflows/publish-container.yml` for image publishing.
@@ -21,4 +31,4 @@ GitHub Actions runs frontend and backend checks independently. A dedicated workf
 Successful pushes to `main` publish these GHCR images with `latest` and commit-SHA tags:
 
 - Backend: `ghcr.io/kavalinaq/leasago-diploma`, built with Spring Boot Buildpacks.
-- Frontend: `ghcr.io/kavalinaq/leasago-diploma-frontend`, served by an unprivileged Nginx container.
+- Frontend: `ghcr.io/kavalinaq/leasago-diploma-frontend`, served by a small Node.js static server.

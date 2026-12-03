@@ -19,6 +19,8 @@ npm run dev
 
 Open `http://localhost:5173`. Vite proxies `/api` requests to the backend at `http://localhost:8080`; start the backend using the [backend guide](../backend/README.md#run-locally).
 
+The container serves the built app directly and reads its API origin from `API_BASE_URL` at startup. The GHCR demo sets it to `http://localhost:8080`; the Spring Boot `local` profile allows CORS from the local frontend origins.
+
 ## Checks
 
 ```sh

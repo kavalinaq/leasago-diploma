@@ -6,9 +6,14 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:alpine
+FROM node:24-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY server.mjs ./
 
+ENV PORT=8080
 EXPOSE 8080
+
+USER node
+CMD ["node", "server.mjs"]
