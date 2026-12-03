@@ -41,7 +41,7 @@ class OfferController {
   @GetMapping("/{id}")
   OfferResponse get(@PathVariable long id) {
     return offers
-        .findById(id)
+        .findActive(id)
         .map(PropertyOffer::toResponse)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }

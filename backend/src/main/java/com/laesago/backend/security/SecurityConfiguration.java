@@ -5,15 +5,25 @@ import static org.springframework.security.config.Customizer.withDefaults;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
   @Bean
+  @Profile("!demo")
+  UserDetailsService accountsWithoutLocalPasswords() {
+    return new InMemoryUserDetailsManager();
+  }
+
+  @Bean
   SecurityFilterChain applicationSecurity(HttpSecurity http) {
-    return http.authorizeHttpRequests(auth ->
+    return http.csrf(csrf -> csrf.spa())
+        .authorizeHttpRequests(auth ->
             auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                 .permitAll()
                 .requestMatchers(

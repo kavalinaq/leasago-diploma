@@ -2,7 +2,7 @@ package com.laesago.backend.catalog;
 
 import java.math.BigDecimal;
 
-record OfferResponse(
+public record OfferResponse(
     long id,
     String title,
     String category,
