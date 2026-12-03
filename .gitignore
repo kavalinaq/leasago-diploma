@@ -15,8 +15,17 @@ Thumbs.db
 
 # Generated container files
 Dockerfile
+!/scoring/Dockerfile
 
 # Frontend build and dependencies
 frontend/node_modules/
 frontend/dist/
 frontend/coverage/
+
+# Python bytecode
+scoring/**/__pycache__/
+
+# Python coverage output
+scoring/.coverage
+scoring/.coverage.*
+scoring/coverage.xml

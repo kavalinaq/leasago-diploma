@@ -7,6 +7,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'scoring/**'
       - '.github/workflows/ci-backend.yml'
       - '.github/workflows/ci-frontend.yml'
       - '.github/workflows/ci-sonarqube.yml'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'scoring/**'
       - '.github/workflows/ci-backend.yml'
       - '.github/workflows/ci-frontend.yml'
       - '.github/workflows/ci-sonarqube.yml'
@@ -56,6 +58,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
       - name: Run backend tests and generate JaCoCo coverage
         working-directory: backend
         run: ./gradlew test --no-build-cache --no-configuration-cache
@@ -71,13 +78,23 @@ jobs:
       - name: Normalize frontend coverage paths
         run: sed -i 's|^SF:|SF:frontend/|' frontend/coverage/lcov.info
 
+      - name: Generate scoring coverage
+        env:
+          COVERAGE_RCFILE: scoring/.coveragerc
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r scoring/requirements-ci.txt
+          python -m coverage run -m unittest discover -s scoring/tests -v
+          python -m coverage xml -o scoring/coverage.xml
+
       - name: SonarQube Scan
         uses: ./.github/actions/sonarqube-scan
         with:
           project_base_dir: .
           extra_args: |
-            -Dsonar.sources=backend/src/main/java,frontend/src
-            -Dsonar.tests=backend/src/test/java,frontend/tests
+            -Dsonar.sources=backend/src/main/java,frontend/src,scoring
+            -Dsonar.tests=backend/src/test/java,frontend/tests,scoring/tests
+            -Dsonar.exclusions=scoring/tests/**
             -Dsonar.coverage.exclusions=backend/src/test/java/**,frontend/tests/**
             -Dsonar.coverage.jacoco.xmlReportPaths=backend/build/reports/jacoco/test/jacocoTestReport.xml
             -Dsonar.javascript.lcov.reportPaths=frontend/coverage/lcov.info
+            -Dsonar.python.coverage.reportPaths=scoring/coverage.xml
