@@ -7,6 +7,7 @@ import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Map;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -115,5 +116,59 @@ class WorkflowTests {
     assertThat(buyer.request("GET", path, null).body()).contains("Demo Volvo");
     assertThat(buyer.request("DELETE", path + "/-1", null).statusCode()).isEqualTo(204);
     assertThat(buyer.request("GET", path, null).body()).isEqualTo("[]");
+  }
+
+  @Test
+  void customerSubmissionAndStaffReviewAreScopedAndAudited() throws Exception {
+    var buyer = new Browser("demo-buyer");
+    var seller = new Browser("demo-seller");
+    var manager = new Browser("demo-manager");
+    var risk = new Browser("demo-risk");
+    var path = "/api/me/applications";
+    String input =
+        """
+        {"offerId":-1,"leaseTerm":36,"initialPayment":5000,"monthlyIncome":3000,"monthlyExpenses":800}
+        """;
+    assertThat(buyer.request("POST", path, input.replace("5000", "99999")).statusCode())
+        .isEqualTo(400);
+    var response = buyer.request("POST", path, input);
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+    var row = json.readTree(response.body());
+    long id = row.get("id").asLong();
+    assertThat(row.get("applicationNumber").asString()).isEqualTo("LG-" + id);
+    assertThat(buyer.request("GET", path + "/" + id, null).statusCode()).isEqualTo(200);
+    assertThat(seller.request("GET", path + "/" + id, null).statusCode()).isEqualTo(404);
+    assertThat(seller.request("GET", path, null).body()).isEqualTo("[]");
+    String queue = "/api/staff/applications";
+    var statusPath = queue + "/" + id + "/status";
+    assertThat(manager.request("GET", queue, null).body()).contains("LG-" + id);
+    assertThat(risk.request("GET", queue, null).body()).doesNotContain("LG-" + id);
+    assertThat(change(buyer, statusPath, "UnderReview")).isEqualTo(403);
+    assertThat(change(risk, statusPath, "UnderReview")).isEqualTo(404);
+    assertThat(change(manager, statusPath, "Scoring")).isEqualTo(409);
+    assertThat(change(manager, statusPath, "UnderReview")).isEqualTo(200);
+    assertThat(change(manager, statusPath, "DocumentsRequired")).isEqualTo(200);
+    assertThat(change(manager, statusPath, "UnderReview")).isEqualTo(200);
+    assertThat(change(manager, statusPath, "Scoring")).isEqualTo(200);
+    assertThat(risk.request("GET", queue, null).body()).contains("LG-" + id);
+    assertThat(change(risk, statusPath, "UnderReview")).isEqualTo(200);
+    assertThat(change(manager, statusPath, "Approved")).isEqualTo(409);
+    assertThat(change(manager, statusPath, "Rejected")).isEqualTo(409);
+    assertThat(
+            db.queryForList(
+                "select author_id from \"ApplicationComments\" where application_id=? order by comment_id",
+                Long.class,
+                id))
+        .containsExactly(-3L, -3L, -3L, -3L, -4L);
+    assertThat(buyer.request("GET", path + "/" + id, null).body()).contains("UnderReview");
+  }
+
+  private int change(Browser browser, String path, String status) throws Exception {
+    return browser
+        .request(
+            "PATCH",
+            path,
+            json.writeValueAsString(Map.of("status", status, "reason", "Workflow test")))
+        .statusCode();
   }
 }
