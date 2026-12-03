@@ -22,7 +22,8 @@ class SecurityConfiguration {
 
   @Bean
   SecurityFilterChain applicationSecurity(HttpSecurity http) {
-    return http.csrf(csrf -> csrf.spa())
+    return http.cors(withDefaults())
+        .csrf(csrf -> csrf.spa())
         .authorizeHttpRequests(auth ->
             auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                 .permitAll()

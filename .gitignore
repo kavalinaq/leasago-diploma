@@ -15,3 +15,8 @@ Thumbs.db
 
 # Generated container files
 Dockerfile
+
+# Frontend build and dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
