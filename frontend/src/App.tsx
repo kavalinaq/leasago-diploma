@@ -23,8 +23,6 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
 
     getOffers(activeFilters)
       .then((items) => {
@@ -74,11 +72,15 @@ function App() {
       setError("Цена «от» не может быть выше цены «до».");
       return;
     }
+    setLoading(true);
+    setError("");
     setActiveFilters({ ...filters });
   }
 
   function clearFilters() {
     const empty = { brand: "", model: "", minPrice: "", maxPrice: "" };
+    setLoading(true);
+    setError("");
     setFilters(empty);
     setActiveFilters(empty);
   }
@@ -208,7 +210,13 @@ function App() {
           {error && (
             <div className="notice error-notice" role="alert">
               <span>{error}</span>
-              <button onClick={() => setActiveFilters({ ...activeFilters })}>
+              <button
+                onClick={() => {
+                  setLoading(true);
+                  setError("");
+                  setActiveFilters({ ...activeFilters });
+                }}
+              >
                 Обновить
               </button>
             </div>

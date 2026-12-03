@@ -32,7 +32,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - name: Check out repository
@@ -56,14 +55,6 @@ jobs:
 
       - name: Test with coverage
         run: npm run test:coverage
-
-      - name: SonarQube Scan
-        uses: ./.github/actions/sonarqube-scan
-        with:
-          project_base_dir: frontend
-          extra_args: |
-            -Dsonar.sources=src
-            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
 
   publish-image:
     name: Publish container image

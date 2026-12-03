@@ -16,7 +16,7 @@ Run the backend and frontend in separate terminals. The component READMEs contai
 
 ## CI and container images
 
-GitHub Actions runs frontend checks for frontend changes and backend checks for backend changes. Both workflows reuse `.github/workflows/publish-container.yml` for image publishing.
+GitHub Actions runs frontend and backend checks independently. A dedicated workflow analyzes both components together for SonarQube, so their coverage reports are evaluated in one analysis. The component workflows reuse `.github/workflows/publish-container.yml` for image publishing.
 
 Successful pushes to `main` publish these GHCR images with `latest` and commit-SHA tags:
 
