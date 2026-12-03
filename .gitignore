@@ -24,3 +24,8 @@ frontend/coverage/
 
 # Python bytecode
 scoring/**/__pycache__/
+
+# Python coverage output
+scoring/.coverage
+scoring/.coverage.*
+scoring/coverage.xml

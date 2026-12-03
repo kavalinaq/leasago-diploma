@@ -1,0 +1,7 @@
+[run]
+branch = True
+source = scoring
+omit = scoring/tests/*
+relative_files = True
+patch = subprocess
+data_file = scoring/.coverage

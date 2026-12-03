@@ -65,3 +65,12 @@ python3 -m unittest discover -s scoring/tests -v
 ```
 
 Scoring CI runs this suite inside the built image and checks the entry point through both Compose files. On pushes to `main`, CI publishes that image with commit-SHA and `latest` tags.
+
+The SonarQube workflow runs the Python suite with Coverage.py and imports the Cobertura report. To generate the same report locally, run the following in a Python virtual environment from the repository root.
+
+```sh
+python -m pip install -r scoring/requirements-ci.txt
+export COVERAGE_RCFILE=scoring/.coveragerc
+python -m coverage run -m unittest discover -s scoring/tests -v
+python -m coverage xml -o scoring/coverage.xml
+```
