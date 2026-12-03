@@ -12,3 +12,6 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Generated container files
+Dockerfile

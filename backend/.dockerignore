@@ -1,0 +1,17 @@
+.git
+.gradle
+.idea
+.vscode
+**/*.iml
+**/.DS_Store
+.env
+.env.*
+build/classes/
+build/generated/
+build/jacoco/
+build/reports/
+build/resources/
+build/test-classes/
+build/test-results/
+build/tmp/
+build/libs/*-plain.jar
