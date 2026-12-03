@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -30,6 +31,6 @@ public interface OfferRepository extends Repository<PropertyOffer, Long> {
         and (cast(:maxPrice as bigdecimal) is null or o.price <= :maxPrice)
       order by o.id
       """)
-  List<PropertyOffer> search(
+  Slice<PropertyOffer> search(
       String brand, String model, BigDecimal minPrice, BigDecimal maxPrice, Pageable pageable);
 }

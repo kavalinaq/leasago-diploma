@@ -14,6 +14,8 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
+  private static final String CONTACT_REQUESTS = "/api/contact-requests";
+
   @Bean
   @Profile("!demo")
   UserDetailsService accountsWithoutLocalPasswords() {
@@ -27,10 +29,13 @@ class SecurityConfiguration {
         .authorizeHttpRequests(auth ->
             auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                 .permitAll()
+                .requestMatchers(HttpMethod.POST, CONTACT_REQUESTS)
+                .permitAll()
                 .requestMatchers(
                     HttpMethod.GET,
                     "/api/offers",
                     "/api/offers/{id}",
+                    CONTACT_REQUESTS + "/csrf",
                     "/actuator/health",
                     "/actuator/health/**")
                 .permitAll()

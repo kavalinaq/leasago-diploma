@@ -19,6 +19,9 @@ services:
     image: ghcr.io/kavalinaq/leasago-diploma:latest
     platform: linux/amd64
     pull_policy: always
+    env_file:
+      - path: .env.smtp
+        required: false
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_PROFILES_ACTIVE: local,demo
