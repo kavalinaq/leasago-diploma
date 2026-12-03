@@ -28,6 +28,26 @@ Inputs follow the backend's `numeric(12,2)` money range and must be finite, nonn
 
 Cash results preserve cents. Ratios use 34 significant decimal digits with half-even rounding. Format them for display in the caller.
 
+## Run in Docker
+
+Build and run the image from the repository root.
+
+```sh
+docker build -t laesago-scoring:local scoring
+docker run --rm -i --network none --read-only laesago-scoring:local <<'JSON'
+{
+  "net_monthly_income": 4000.00,
+  "monthly_essential_expenses": 1500.25,
+  "monthly_debt_payments": 600.00,
+  "proposed_monthly_lease_payment": 800.50
+}
+JSON
+```
+
+The container reads one JSON object and exits after writing one result to stdout. Send amounts as JSON numbers and use `null` for missing income. Output amounts and percentages are decimal strings, so JSON parsers can preserve their precision. Invalid requests print an error to stderr and exit with status 2. Run `python3 -m scoring` from the repository root to use the same interface outside Docker.
+
+## Tests
+
 Run the synthetic fixtures from the repository root.
 
 ```sh

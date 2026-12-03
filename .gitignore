@@ -15,6 +15,7 @@ Thumbs.db
 
 # Generated container files
 Dockerfile
+!/scoring/Dockerfile
 
 # Frontend build and dependencies
 frontend/node_modules/
