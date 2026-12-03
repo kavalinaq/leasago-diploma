@@ -98,4 +98,22 @@ class WorkflowTests {
       db.update("update \"Users\" set is_blocked=false where msi_id='demo-buyer'");
     }
   }
+
+  @Test
+  void favoritesArePrivateAndIdempotent() throws Exception {
+    var buyer = new Browser("demo-buyer");
+    var seller = new Browser("demo-seller");
+    String path = "/api/me/favorites";
+    assertThat(buyer.request("PUT", path + "/-1", null).statusCode()).isEqualTo(204);
+    assertThat(buyer.request("PUT", path + "/-1", null).statusCode()).isEqualTo(204);
+    assertThat(
+            db.queryForObject(
+                "select count(*) from \"Favorites\" where user_id=-2 and offer_id=-1", Long.class))
+        .isEqualTo(1);
+    assertThat(seller.request("DELETE", path + "/-1", null).statusCode()).isEqualTo(204);
+    assertThat(seller.request("GET", path, null).body()).isEqualTo("[]");
+    assertThat(buyer.request("GET", path, null).body()).contains("Demo Volvo");
+    assertThat(buyer.request("DELETE", path + "/-1", null).statusCode()).isEqualTo(204);
+    assertThat(buyer.request("GET", path, null).body()).isEqualTo("[]");
+  }
 }
