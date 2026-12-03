@@ -69,7 +69,7 @@ Scoring CI runs this suite inside the built image and checks the entry point thr
 The SonarQube workflow runs the Python suite with Coverage.py and imports the Cobertura report. To generate the same report locally, run the following in a Python virtual environment from the repository root.
 
 ```sh
-python -m pip install -r scoring/requirements-ci.txt
+python -m pip install --require-hashes --only-binary :all: -r scoring/requirements-ci.txt
 export COVERAGE_RCFILE=scoring/.coveragerc
 python -m coverage run -m unittest discover -s scoring/tests -v
 python -m coverage xml -o scoring/coverage.xml
