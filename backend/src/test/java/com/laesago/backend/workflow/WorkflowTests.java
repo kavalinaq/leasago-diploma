@@ -171,4 +171,23 @@ class WorkflowTests {
             json.writeValueAsString(Map.of("status", status, "reason", "Workflow test")))
         .statusCode();
   }
+
+  @Test
+  void demoServesAuthenticatedSwaggerAndWorkflowDefinitions() throws Exception {
+    var browser = new Browser("demo-buyer");
+    var ui = browser.request("GET", "/swagger-ui/index.html", null);
+    assertThat(ui.statusCode()).isEqualTo(200);
+    assertThat(ui.body()).contains("swagger-ui");
+    var spec = browser.request("GET", "/v3/api-docs", null);
+    assertThat(spec.statusCode()).as(spec.body()).isEqualTo(200);
+    var paths = json.readTree(spec.body()).get("paths");
+    assertThat(paths.propertyNames())
+        .contains(
+            "/api/offers",
+            "/api/me/offers",
+            "/api/me/favorites/{offerId}",
+            "/api/me/applications",
+            "/api/staff/applications/{id}/status");
+    assertThat(new Browser(null).request("GET", "/v3/api-docs", null).statusCode()).isEqualTo(401);
+  }
 }
