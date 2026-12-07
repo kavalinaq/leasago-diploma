@@ -54,6 +54,11 @@ class WorkflowTests {
     }
 
     HttpResponse<String> request(String method, String path, String body) throws Exception {
+      return request(method, path, body, "application/json");
+    }
+
+    HttpResponse<String> request(String method, String path, String body, String contentType)
+        throws Exception {
       var builder =
           HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
               .header("Accept", "application/json");
@@ -68,7 +73,7 @@ class WorkflowTests {
           .filter(c -> c.getName().equals("XSRF-TOKEN"))
           .findFirst()
           .ifPresent(c -> builder.header("X-XSRF-TOKEN", c.getValue()));
-      if (body != null) builder.header("Content-Type", "application/json");
+      if (body != null) builder.header("Content-Type", contentType);
       return client.send(
           builder
               .method(
@@ -79,6 +84,56 @@ class WorkflowTests {
               .build(),
           HttpResponse.BodyHandlers.ofString());
     }
+  }
+
+  @Test
+  void browserSessionProtectsAndSeparatesSavedOffers() throws Exception {
+    var buyer = new Browser(null);
+    String session = "/api/session";
+    String favorites = "/api/me/favorites";
+    String volvo = favorites + "/-1";
+    String form = "application/x-www-form-urlencoded";
+    assertThat(buyer.request("GET", session, null).statusCode()).isEqualTo(401);
+    assertThat(buyer.request("GET", favorites, null).statusCode()).isEqualTo(401);
+
+    var missingCsrf =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + session))
+            .header("Content-Type", form)
+            .POST(HttpRequest.BodyPublishers.ofString("username=demo-buyer&password=test-password"))
+            .build();
+    assertThat(buyer.client.send(missingCsrf, HttpResponse.BodyHandlers.discarding()).statusCode())
+        .isEqualTo(403);
+    assertThat(
+            buyer
+                .request("POST", session, "username=demo-buyer&password=incorrect", form)
+                .statusCode())
+        .isEqualTo(401);
+    assertThat(
+            buyer
+                .request("POST", session, "username=demo-buyer&password=test-password", form)
+                .statusCode())
+        .isEqualTo(204);
+    var identity = buyer.request("GET", session, null);
+    assertThat(identity.statusCode()).isEqualTo(200);
+    assertThat(json.readTree(identity.body()).get("role").asString()).isEqualTo("Client");
+
+    buyer.request("GET", "/api/csrf", null);
+    assertThat(buyer.request("PUT", volvo, null).statusCode()).isEqualTo(204);
+    try {
+      assertThat(buyer.request("GET", favorites, null).body()).contains("Demo Volvo");
+      var seller = new Browser(null);
+      assertThat(
+              seller
+                  .request("POST", session, "username=demo-seller&password=test-password", form)
+                  .statusCode())
+          .isEqualTo(204);
+      assertThat(seller.request("GET", favorites, null).body()).doesNotContain("Demo Volvo");
+    } finally {
+      assertThat(buyer.request("DELETE", volvo, null).statusCode()).isEqualTo(204);
+    }
+    assertThat(buyer.request("POST", session + "/logout", null).statusCode()).isEqualTo(204);
+    assertThat(buyer.request("GET", session, null).statusCode()).isEqualTo(401);
+    assertThat(buyer.request("GET", favorites, null).statusCode()).isEqualTo(401);
   }
 
   @Test

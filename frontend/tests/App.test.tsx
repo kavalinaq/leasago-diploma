@@ -8,11 +8,27 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App";
-import { getOffer, getOffers, type Offer } from "../src/api";
+import {
+  getFavorites,
+  getOffer,
+  getOffers,
+  getSession,
+  SessionExpiredError,
+  signIn,
+  signOut,
+  updateFavorite,
+  type Offer,
+} from "../src/api";
 
-vi.mock("../src/api", () => ({
+vi.mock("../src/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/api")>(),
   getOffer: vi.fn(),
   getOffers: vi.fn(),
+  getSession: vi.fn(),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  getFavorites: vi.fn(),
+  updateFavorite: vi.fn(),
   submitContactRequest: vi.fn(),
 }));
 
@@ -29,15 +45,100 @@ const offer: Offer = {
 
 const mockGetOffer = vi.mocked(getOffer);
 const mockGetOffers = vi.mocked(getOffers);
+const buyer = { username: "demo-buyer", role: "Client" } as const;
 
 beforeEach(() => {
   mockGetOffer.mockResolvedValue(offer);
   mockGetOffers.mockResolvedValue({ offers: [offer], hasNext: false });
+  vi.mocked(getSession).mockResolvedValue(null);
+  vi.mocked(signIn).mockResolvedValue(buyer);
+  vi.mocked(signOut).mockResolvedValue(undefined);
+  vi.mocked(getFavorites).mockResolvedValue([]);
+  vi.mocked(updateFavorite).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+});
+
+describe("customer account", () => {
+  function panel() {
+    return within(screen.getByRole("region", { name: "Личный кабинет" }));
+  }
+
+  async function submitDemoLogin() {
+    fireEvent.change(await panel().findByLabelText("Имя пользователя"), {
+      target: { value: "demo-buyer" },
+    });
+    fireEvent.change(panel().getByLabelText("Пароль"), { target: { value: "test-password" } });
+    fireEvent.click(panel().getByRole("button", { name: "Войти", exact: true }));
+  }
+
+  it("signs in, saves and removes an offer, then signs out", async () => {
+    render(<App />);
+    const guestAction = await screen.findByRole("link", { name: `Войти, чтобы сохранить: ${offer.title}` });
+    expect(guestAction.getAttribute("href")).toBe("#account");
+
+    await submitDemoLogin();
+    expect(await panel().findByText("demo-buyer")).toBeTruthy();
+    expect(signIn).toHaveBeenCalledWith("demo-buyer", "test-password");
+    const toggle = screen.getByRole("button", { name: `Избранное: ${offer.title}` });
+
+    fireEvent.click(toggle);
+    expect(await panel().findByRole("button", { name: offer.title })).toBeTruthy();
+    expect(updateFavorite).toHaveBeenLastCalledWith(offer.id, true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(panel().getByRole("button", { name: `Удалить из избранного: ${offer.title}` }));
+    await panel().findByText(/Сохранённые объявления появятся здесь/);
+    expect(updateFavorite).toHaveBeenLastCalledWith(offer.id, false);
+
+    fireEvent.click(panel().getByRole("button", { name: "Выйти", exact: true }));
+    expect(await panel().findByLabelText("Имя пользователя")).toBeTruthy();
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores the session and favourites on a fresh page", async () => {
+    vi.mocked(getSession).mockResolvedValue(buyer);
+    vi.mocked(getFavorites).mockResolvedValue([offer]);
+    render(<App />);
+
+    const toggle = await screen.findByRole("button", { name: `Избранное: ${offer.title}` });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(panel().getByRole("button", { name: offer.title }));
+    await within(await screen.findByRole("dialog")).findByText("Стоимость автомобиля");
+  });
+
+  it("shows failed sign-in without opening a session", async () => {
+    vi.mocked(signIn).mockRejectedValue(new Error("Неверное имя пользователя или пароль."));
+    render(<App />);
+    await submitDemoLogin();
+
+    expect((await panel().findByRole("alert")).textContent).toContain("Неверное имя");
+    expect(getFavorites).not.toHaveBeenCalled();
+  });
+
+  it("clears saved data if a write discovers an expired session", async () => {
+    vi.mocked(getSession).mockResolvedValue(buyer);
+    vi.mocked(getFavorites).mockResolvedValue([offer]);
+    vi.mocked(updateFavorite).mockRejectedValue(new SessionExpiredError());
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: `Избранное: ${offer.title}` }));
+    await panel().findByLabelText("Имя пользователя");
+    expect(panel().queryByRole("button", { name: offer.title })).toBeNull();
+    expect((await screen.findByRole("alert")).textContent).toContain("Сеанс завершён");
+  });
+
+  it("retries loading favourites without treating an API error as an empty list", async () => {
+    vi.mocked(getSession).mockResolvedValue(buyer);
+    vi.mocked(getFavorites).mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValueOnce([offer]);
+    render(<App />);
+
+    fireEvent.click(await panel().findByRole("button", { name: "Повторить" }));
+    expect(await panel().findByRole("button", { name: offer.title })).toBeTruthy();
+  });
 });
 
 describe("catalogue", () => {

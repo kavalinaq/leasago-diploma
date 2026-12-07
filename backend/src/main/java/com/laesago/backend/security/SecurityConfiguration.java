@@ -35,6 +35,7 @@ class SecurityConfiguration {
                     HttpMethod.GET,
                     "/api/offers",
                     "/api/offers/{id}",
+                    "/api/csrf",
                     CONTACT_REQUESTS + "/csrf",
                     "/actuator/health",
                     "/actuator/health/**")

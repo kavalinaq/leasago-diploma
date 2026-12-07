@@ -98,6 +98,9 @@ h2 { margin-bottom: 0; font-size: clamp(30px, 3.2vw, 43px); line-height: 1.2; fo
 .offer-description { min-height: 34px; margin-bottom: 17px; color: #78847c; font-size: 10px; line-height: 1.6; }
 .offer-footer { display: flex; align-items: end; justify-content: space-between; padding-top: 13px; border-top: 1px solid #eef0ed; }
 .offer-footer > div { display: grid; gap: 4px; }
+.offer-footer .offer-actions { display: flex; align-items: center; gap: 10px; }
+.favorite-control { display: inline-grid; place-items: center; min-width: 38px; min-height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--green); background: white; font-size: 23px; cursor: pointer; }
+.favorite-control[aria-pressed="true"], .favorite-control:hover { background: #e8eee8; }
 .price-label { color: #929b94; font-size: 9px; }
 .offer-footer strong { font: 700 16px Manrope, sans-serif; }
 .details-button { display: inline-flex; align-items: center; gap: 10px; padding: 8px 0; border: 0; color: var(--green); background: transparent; cursor: pointer; font-size: 10px; font-weight: 600; }
@@ -108,10 +111,25 @@ h2 { margin-bottom: 0; font-size: clamp(30px, 3.2vw, 43px); line-height: 1.2; fo
 .empty-state p { margin-bottom: 10px; font-size: 11px; }
 .text-button { justify-self: center; padding: 6px; border: 0; background: none; color: var(--green); cursor: pointer; font-size: 11px; font-weight: 600; }
 .catalog-pages { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 26px; font-size: 12px; }
-.catalog-pages button:disabled, .contact-form button:disabled { opacity: .5; cursor: default; }
+.catalog-pages button:disabled, .contact-form button:disabled, .favorite-control:disabled, .account-section button:disabled { opacity: .5; cursor: default; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; padding: 14px 16px; border-radius: 6px; font-size: 12px; }
 .error-notice { color: #8d3b31; background: #fff1ed; }
 .error-notice button { border: 0; background: none; color: inherit; cursor: pointer; text-decoration: underline; }
+
+.account-section { padding: 64px 10.5%; background: var(--paper); }
+.account-heading, .account-identity, .saved-offer-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.account-heading { margin-bottom: 22px; }
+.account-identity { font-size: 14px; }
+.account-form { display: grid; justify-items: start; gap: 14px; max-width: 350px; }
+.account-form p { margin: 0; }
+.account-form label { display: grid; gap: 6px; width: 100%; font-size: 13px; }
+.account-form input { width: 100%; padding: 10px 12px; border: 1px solid #b5c3b9; border-radius: 5px; background: white; font-size: 16px; }
+.saved-offers p, .account-error { font-size: 14px; line-height: 1.5; }
+.saved-offers p a { text-decoration: underline; }
+.saved-offer-list { display: grid; gap: 8px; max-width: 680px; padding: 0; list-style: none; }
+.saved-offer-list li { padding: 10px 14px; border: 1px solid var(--line); border-radius: 7px; background: white; }
+.saved-offer-title { padding: 6px 0; border: 0; background: none; text-align: left; text-decoration: underline; cursor: pointer; }
+.account-error { margin: 10px 0; color: #8d3b31; }
 
 .how-section { display: grid; grid-template-columns: .9fr 1.1fr; gap: 12%; padding: 88px 10.5%; background: #edf2ec; }
 .how-section .eyebrow { margin-bottom: 14px; }

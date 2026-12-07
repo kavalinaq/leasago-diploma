@@ -1,6 +1,6 @@
 # LaesaGo
 
-LaesaGo is a leasing marketplace coursework project. The browser demo covers the public catalogue and callback form. The API also supports seller offers, favorites, lease applications and initial staff review. The Python affordability calculator runs as a standalone job.
+LaesaGo is a leasing marketplace coursework project. The browser demo covers the public catalogue, callback form, demo sign-in and saved offers. The API also supports seller offers, lease applications and initial staff review. The Python affordability calculator runs as a standalone job.
 
 ## Docker demo
 

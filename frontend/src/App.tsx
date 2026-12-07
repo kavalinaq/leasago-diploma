@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { getOffer, getOffers, type Offer } from "./api";
+import AccountPanel from "./AccountPanel";
 import ContactForm from "./ContactForm";
+import { useAccount } from "./useAccount";
 
 const currency = new Intl.NumberFormat("ru-BY", {
   style: "currency",
@@ -12,6 +14,7 @@ const currency = new Intl.NumberFormat("ru-BY", {
 const emptyFilters = { brand: "", model: "", minPrice: "", maxPrice: "" };
 
 function App() {
+  const account = useAccount();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -103,8 +106,8 @@ function App() {
           <a href="#how-it-works">Как это работает</a>
           <a href="#contacts">Контакты</a>
         </nav>
-        <a className="header-cta" href="#catalog">
-          Найти автомобиль <span aria-hidden="true">↗</span>
+        <a className="header-cta" href="#account">
+          Личный кабинет <span aria-hidden="true">↗</span>
         </a>
       </header>
 
@@ -259,10 +262,14 @@ function App() {
                         <span className="price-label">Стоимость</span>
                         <strong>{currency.format(offer.price)}</strong>
                       </div>
-                      <button className="details-button" onClick={() => void openOffer(offer.id)}>
-                        Подробнее <span aria-hidden="true">↗</span>
-                      </button>
+                      <div className="offer-actions">
+                        <FavoriteControl offer={offer} account={account} />
+                        <button className="details-button" onClick={() => void openOffer(offer.id)}>
+                          Подробнее <span aria-hidden="true">↗</span>
+                        </button>
+                      </div>
                     </div>
+                    {account.failedOffer === offer.id && <p className="account-error" role="alert">{account.error}</p>}
                   </div>
                 </article>
               ))}
@@ -290,6 +297,8 @@ function App() {
             </nav>
           )}
         </section>
+
+        <AccountPanel account={account} showOffer={(id) => void openOffer(id)} />
 
         <section className="how-section" id="how-it-works">
           <div>
@@ -363,6 +372,35 @@ function App() {
         </div>
       )}
     </>
+  );
+}
+
+function FavoriteControl({ offer, account }: Readonly<{
+  offer: Offer;
+  account: ReturnType<typeof useAccount>;
+}>) {
+  if (account.checking) return null;
+  if (!account.session) {
+    return (
+      <a className="favorite-control" href="#account" aria-label={`Войти, чтобы сохранить: ${offer.title}`}>
+        <span aria-hidden="true">♡</span>
+      </a>
+    );
+  }
+  if (account.session.role !== "Client") return null;
+
+  const saved = account.favorites?.some((item) => item.id === offer.id) ?? false;
+  return (
+    <button
+      className="favorite-control"
+      type="button"
+      aria-pressed={saved}
+      aria-label={`Избранное: ${offer.title}`}
+      disabled={account.busy || !account.favorites}
+      onClick={() => account.changeFavorite(offer, !saved)}
+    >
+      <span aria-hidden="true">{saved ? "♥" : "♡"}</span>
+    </button>
   );
 }
 

@@ -26,6 +26,17 @@ export interface ContactRequest {
   phone: string;
 }
 
+export interface DemoSession {
+  username: string;
+  role: "Client" | "Manager" | "RiskManager" | "ContractSpecialist" | "Administration";
+}
+
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Сеанс завершён. Войдите снова.");
+  }
+}
+
 function apiUrl(path: string): string {
   const configuredBaseUrl = window.__LAESAGO_CONFIG__?.apiBaseUrl ?? "";
   let baseUrlEnd = configuredBaseUrl.length;
@@ -66,22 +77,76 @@ export async function getOffer(id: number): Promise<Offer> {
   return response.json() as Promise<Offer>;
 }
 
-export async function submitContactRequest(input: ContactRequest): Promise<void> {
-  const csrfResponse = await fetch(apiUrl("/api/contact-requests/csrf"), {
-    credentials: "include",
-  });
-  if (!csrfResponse.ok) {
+async function csrfHeader(): Promise<Record<string, string>> {
+  const response = await fetch(apiUrl("/api/csrf"), { credentials: "include" });
+  if (!response.ok) {
     throw new Error("Не удалось подготовить отправку запроса.");
   }
-  const csrf = (await csrfResponse.json()) as { headerName: string; token: string };
+  const csrf = (await response.json()) as { headerName: string; token: string };
+  return { [csrf.headerName]: csrf.token };
+}
 
+export async function submitContactRequest(input: ContactRequest): Promise<void> {
   const response = await fetch(apiUrl("/api/contact-requests"), {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
+    headers: { "Content-Type": "application/json", ...(await csrfHeader()) },
     body: JSON.stringify(input),
   });
   if (!response.ok) {
     throw new Error("Не удалось отправить запрос. Попробуйте ещё раз.");
   }
+}
+
+export async function getSession(): Promise<DemoSession | null> {
+  const response = await fetch(apiUrl("/api/session"), {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("Не удалось открыть личный кабинет.");
+  return response.json() as Promise<DemoSession>;
+}
+
+export async function signIn(username: string, password: string): Promise<DemoSession> {
+  const response = await fetch(apiUrl("/api/session"), {
+    method: "POST",
+    credentials: "include",
+    headers: await csrfHeader(),
+    body: new URLSearchParams({ username, password }),
+  });
+  if (response.status === 401) throw new Error("Неверное имя пользователя или пароль.");
+  if (!response.ok) throw new Error("Не удалось войти. Попробуйте ещё раз.");
+  const session = await getSession();
+  if (!session) throw new Error("Не удалось открыть сеанс.");
+  return session;
+}
+
+export async function signOut(): Promise<void> {
+  const response = await fetch(apiUrl("/api/session/logout"), {
+    method: "POST",
+    credentials: "include",
+    headers: await csrfHeader(),
+  });
+  if (!response.ok) throw new Error("Не удалось выйти. Попробуйте ещё раз.");
+}
+
+export async function getFavorites(): Promise<Offer[]> {
+  const response = await fetch(apiUrl("/api/me/favorites"), {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  if (response.status === 401) throw new SessionExpiredError();
+  if (!response.ok) throw new Error("Не удалось загрузить избранное.");
+  return response.json() as Promise<Offer[]>;
+}
+
+export async function updateFavorite(id: number, save: boolean): Promise<void> {
+  const response = await fetch(apiUrl(`/api/me/favorites/${id}`), {
+    method: save ? "PUT" : "DELETE",
+    credentials: "include",
+    headers: { Accept: "application/json", ...(await csrfHeader()) },
+  });
+  if (response.status === 401) throw new SessionExpiredError();
+  if (!response.ok) throw new Error("Не удалось обновить избранное.");
 }

@@ -6,7 +6,11 @@ Start the [local API](../backend/README.md#run-locally) or the [published demo](
 
 - `GET /api/offers` accepts `brand`, `model`, `minPrice`, `maxPrice`, `page` and `size`. Pages start at zero and the `X-Has-Next-Page` response header indicates whether more results are available.
 - `GET /api/offers/{id}` returns an active offer.
-- `GET /api/contact-requests/csrf` prepares the cookie and header token for `POST /api/contact-requests`. Submit the guest's `name` and `phone` as JSON with both. SMTP acceptance returns `204`.
+- `GET /api/csrf` prepares the cookie and header token for writes. For `POST /api/contact-requests`, send both with the guest's `name` and `phone` as JSON. SMTP acceptance returns `204`.
+
+## Demo browser session
+
+The `demo` profile accepts URL-encoded `username` and `password` at `POST /api/session`. Send the CSRF cookie and header with the form. A successful login returns `204` and sets a session cookie. `GET /api/session` returns the signed-in username and role or `401` for a guest. Fetch a fresh CSRF token before writing after sign-in. `POST /api/session/logout` ends the session and also requires CSRF.
 
 ## Authenticated workflows
 
