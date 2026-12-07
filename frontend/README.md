@@ -1,6 +1,6 @@
 # LaesaGo Frontend
 
-The React and TypeScript frontend provides the public landing page, catalogue and guest callback form. The form requires [SMTP configuration](../backend/README.md#callback-email).
+The React and TypeScript frontend provides the public catalogue, guest callback form and saved offers for signed-in customers. The callback form requires [SMTP configuration](../backend/README.md#callback-email).
 
 ## Run locally
 
@@ -13,6 +13,8 @@ npm run dev
 ```
 
 Open [the frontend](http://localhost:5173). Vite proxies `/api` to `http://localhost:8080`. The published frontend instead reads `API_BASE_URL` at startup. The root Compose demo uses the backend `local` profile to allow its frontend origin.
+
+Follow the [local walkthrough](../docs/local-api.md#sample-data-and-accounts) to provision a sample customer. Open **Личный кабинет** to sign in. Use the heart on a catalogue card to save it, then return to the account panel to view or remove it.
 
 ## Checks
 

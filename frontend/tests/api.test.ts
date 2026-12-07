@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getOffer, getOffers, submitContactRequest, type Offer } from "../src/api";
+import {
+  getFavorites,
+  getOffer,
+  getOffers,
+  getSession,
+  SessionExpiredError,
+  signIn,
+  signOut,
+  submitContactRequest,
+  updateFavorite,
+  type Offer,
+} from "../src/api";
 
 const offer: Offer = {
   id: 1,
@@ -75,7 +86,7 @@ describe("submitContactRequest", () => {
     fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 204));
 
     await expect(submitContactRequest(request)).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/contact-requests/csrf", {
+    expect(fetchMock).toHaveBeenNthCalledWith(1, "/api/csrf", {
       credentials: "include",
     });
     expect(fetchMock).toHaveBeenCalledWith("/api/contact-requests", {
@@ -97,6 +108,63 @@ describe("submitContactRequest", () => {
 
     await expect(submitContactRequest(request)).rejects.toThrow("Не удалось подготовить отправку");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("session and favourites", () => {
+  const csrf = { headerName: "X-XSRF-TOKEN", token: "test-token" };
+  const buyer = { username: "demo-buyer", role: "Client" };
+
+  it("uses the cookie and CSRF header for sign-in and reads the new session", async () => {
+    fetchMock.mockResolvedValueOnce(response(csrf))
+      .mockResolvedValueOnce(response(null, 204))
+      .mockResolvedValueOnce(response(buyer));
+    await expect(signIn("demo-buyer", "test-password")).resolves.toEqual(buyer);
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "/api/session", {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-XSRF-TOKEN": "test-token" },
+      body: new URLSearchParams({ username: "demo-buyer", password: "test-password" }),
+    });
+  });
+
+  it("returns an anonymous session and reports other failures", async () => {
+    fetchMock.mockResolvedValueOnce(response(null, 401)).mockResolvedValueOnce(response(null, 403));
+    await expect(getSession()).resolves.toBeNull();
+    await expect(getSession()).rejects.toThrow("Не удалось открыть личный кабинет");
+  });
+
+  it("reports invalid credentials", async () => {
+    fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 401));
+    await expect(signIn("demo-buyer", "wrong")).rejects.toThrow("Неверное имя");
+  });
+
+  it("logs out with a CSRF-protected POST", async () => {
+    fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 204));
+    await expect(signOut()).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/session/logout", {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-XSRF-TOKEN": "test-token" },
+    });
+  });
+
+  it("lists favourites and identifies an expired session", async () => {
+    fetchMock.mockResolvedValueOnce(response([offer])).mockResolvedValueOnce(response(null, 401));
+    await expect(getFavorites()).resolves.toEqual([offer]);
+    await expect(getFavorites()).rejects.toBeInstanceOf(SessionExpiredError);
+  });
+
+  it("uses the appropriate CSRF-protected method to save and remove an offer", async () => {
+    for (const [save, method] of [[true, "PUT"], [false, "DELETE"]] as const) {
+      fetchMock.mockResolvedValueOnce(response(csrf)).mockResolvedValueOnce(response(null, 204));
+      await updateFavorite(-1, save);
+      expect(fetchMock).toHaveBeenLastCalledWith("/api/me/favorites/-1", {
+        method,
+        credentials: "include",
+        headers: { Accept: "application/json", "X-XSRF-TOKEN": "test-token" },
+      });
+    }
   });
 });
 

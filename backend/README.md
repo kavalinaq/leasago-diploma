@@ -4,14 +4,20 @@ The Spring Boot API uses JDK 25 and PostgreSQL. Flyway applies migrations in `sr
 
 ## Run locally
 
-Start Docker, then run the demo from the repository root.
+Start Docker, then run these commands from the repository root.
 
 ```sh
 cd backend
-LAESAGO_DEMO_PASSWORD='change-me' ./gradlew bootRun --args='--spring.profiles.active=demo'
+./gradlew bootRun --args='--spring.profiles.active=local --spring.docker.compose.enabled=true'
 ```
 
-Spring Boot starts PostgreSQL 18 from `backend/compose.yaml` and discovers its published port. The demo seeds six offers and four accounts. Check [Actuator health](http://localhost:8080/actuator/health) or follow the [API walkthrough](../docs/local-api.md) to sign in and exercise the workflows.
+Spring Boot starts PostgreSQL 18 from `backend/compose.yaml` and discovers its published port. Check [Actuator health](http://localhost:8080/actuator/health). The [local walkthrough](../docs/local-api.md) shows how to load sample data and sign in.
+
+## Sign-in configuration
+
+Supply a `laesago.auth.password-hashes` map through external Spring configuration. Keys must match existing `Users.msi_id` values. Store only BCrypt hashes, and assign roles in PostgreSQL. With an empty map, the API serves public requests and rejects password sign-in.
+
+The `local` profile enables Swagger and localhost CORS for development. Deploy the application with an external database and HTTPS, keeping credentials in the deployment's secret configuration.
 
 ## Callback email
 
