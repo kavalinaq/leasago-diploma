@@ -1,17 +1,15 @@
 package com.laesago.backend.account;
 
 import java.security.Principal;
-import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("demo")
-class DemoSessionController {
+class SessionController {
   private final CurrentAccount accounts;
 
-  DemoSessionController(CurrentAccount accounts) {
+  SessionController(CurrentAccount accounts) {
     this.accounts = accounts;
   }
 

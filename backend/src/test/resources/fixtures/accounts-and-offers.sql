@@ -1,3 +1,4 @@
+-- Optional local sample data. Apply only after Flyway has migrated the database.
 INSERT INTO "Users" (user_id, msi_id, last_name, first_name, middle_name, date_of_birth, role, created_at)
 VALUES
     (-1, 'demo-seller', 'Demo', 'Seller', '', DATE '1990-01-01', 'Client', CURRENT_TIMESTAMP),

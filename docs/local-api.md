@@ -1,6 +1,23 @@
-# Demo API walkthrough
+# Local API walkthrough
 
-Start the [local API](../backend/README.md#run-locally) or the [published demo](../README.md#docker-demo). Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and sign in with a demo account and the configured demo password. Swagger UI supplies the CSRF token for writes. Sign out at `/logout` or switch browser profiles to use another account.
+## Sample data and accounts
+
+For a disposable local database, start the [local API](../backend/README.md#run-locally) or the [published demo](../README.md#docker-demo). Once the API is healthy, load the test fixture from the repository root.
+
+```sh
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U laesago -d laesago \
+  < backend/src/test/resources/fixtures/accounts-and-offers.sql
+```
+
+For the Gradle setup, replace `docker compose exec -T db` with `docker compose -f backend/compose.yaml exec -T postgres`.
+
+Generate a password hash for a sample user with `htpasswd -nBC 12 demo-buyer`. Copy the hash after the colon into external configuration. For root Compose, put the following in the ignored `.env.auth` file, then recreate the backend with `docker compose up -d backend`. For Gradle, export the variable before `bootRun`.
+
+```sh
+SPRING_APPLICATION_JSON='{"laesago":{"auth":{"password-hashes":{"demo-buyer":"<BCrypt hash>"}}}}'
+```
+
+Repeat with a separate hash for each account you want to use. Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and sign in with a configured account. Swagger UI supplies the CSRF token for writes.
 
 ## Public endpoints
 
@@ -8,9 +25,9 @@ Start the [local API](../backend/README.md#run-locally) or the [published demo](
 - `GET /api/offers/{id}` returns an active offer.
 - `GET /api/csrf` prepares the cookie and header token for writes. For `POST /api/contact-requests`, send both with the guest's `name` and `phone` as JSON. SMTP acceptance returns `204`.
 
-## Demo browser session
+## Browser session
 
-The `demo` profile accepts URL-encoded `username` and `password` at `POST /api/session`. Send the CSRF cookie and header with the form. A successful login returns `204` and sets a session cookie. `GET /api/session` returns the signed-in username and role or `401` for a guest. Fetch a fresh CSRF token before writing after sign-in. `POST /api/session/logout` ends the session and also requires CSRF.
+`POST /api/session` accepts URL-encoded `username` and `password` with the CSRF cookie and header. A successful login returns `204` and sets a session cookie. `GET /api/session` returns the signed-in username and role or `401` for a guest. Fetch a fresh CSRF token before writing after sign-in. `POST /api/session/logout` ends the session and requires CSRF.
 
 ## Authenticated workflows
 

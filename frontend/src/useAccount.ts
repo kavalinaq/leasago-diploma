@@ -6,14 +6,14 @@ import {
   signIn,
   signOut,
   updateFavorite,
-  type DemoSession,
+  type AccountSession,
   type Offer,
 } from "./api";
 
-type AccountData = { session: DemoSession | null; favorites: Offer[] | null };
+type AccountData = { session: AccountSession | null; favorites: Offer[] | null };
 const guest: AccountData = { session: null, favorites: null };
 
-async function loadFavorites(session: DemoSession | null): Promise<AccountData> {
+async function loadFavorites(session: AccountSession | null): Promise<AccountData> {
   if (session?.role !== "Client") return { session, favorites: null };
   try {
     return { session, favorites: await getFavorites() };

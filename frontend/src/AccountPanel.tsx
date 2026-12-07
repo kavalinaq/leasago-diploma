@@ -38,10 +38,9 @@ export default function AccountPanel({ account, showOffer }: Readonly<AccountPan
         <p role="status">Проверяем сеанс…</p>
       ) : !session ? (
         <form className="account-form" onSubmit={submit}>
-          <p>Войдите с демо-аккаунтом LaesaGo.</p>
           <label>
             Имя пользователя
-            <input name="username" autoComplete="username" placeholder="demo-buyer" required />
+            <input name="username" autoComplete="username" required />
           </label>
           <label>
             Пароль

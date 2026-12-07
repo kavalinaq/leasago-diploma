@@ -4,7 +4,6 @@ import static org.springframework.security.config.Customizer.withDefaults;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -14,14 +13,13 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("demo")
-class DemoSessionSecurity {
+class SessionSecurity {
   private static final String SESSION = "/api/session";
   private static final String LOGOUT = SESSION + "/logout";
 
   @Bean
   @Order(1)
-  SecurityFilterChain demoSessionApi(HttpSecurity http) {
+  SecurityFilterChain sessionApi(HttpSecurity http) {
     return http.securityMatcher(SESSION, LOGOUT)
         .cors(withDefaults())
         .csrf(csrf -> csrf.spa())

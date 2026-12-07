@@ -26,7 +26,7 @@ export interface ContactRequest {
   phone: string;
 }
 
-export interface DemoSession {
+export interface AccountSession {
   username: string;
   role: "Client" | "Manager" | "RiskManager" | "ContractSpecialist" | "Administration";
 }
@@ -98,17 +98,17 @@ export async function submitContactRequest(input: ContactRequest): Promise<void>
   }
 }
 
-export async function getSession(): Promise<DemoSession | null> {
+export async function getSession(): Promise<AccountSession | null> {
   const response = await fetch(apiUrl("/api/session"), {
     credentials: "include",
     headers: { Accept: "application/json" },
   });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("Не удалось открыть личный кабинет.");
-  return response.json() as Promise<DemoSession>;
+  return response.json() as Promise<AccountSession>;
 }
 
-export async function signIn(username: string, password: string): Promise<DemoSession> {
+export async function signIn(username: string, password: string): Promise<AccountSession> {
   const response = await fetch(apiUrl("/api/session"), {
     method: "POST",
     credentials: "include",

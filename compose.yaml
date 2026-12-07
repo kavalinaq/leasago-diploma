@@ -20,15 +20,16 @@ services:
     platform: linux/amd64
     pull_policy: always
     env_file:
+      - path: .env.auth
+        required: false
       - path: .env.smtp
         required: false
     environment:
       SERVER_ADDRESS: 0.0.0.0
-      SPRING_PROFILES_ACTIVE: local,demo
+      SPRING_PROFILES_ACTIVE: local
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/laesago
       SPRING_DATASOURCE_USERNAME: laesago
       SPRING_DATASOURCE_PASSWORD: local-dev
-      LAESAGO_DEMO_PASSWORD: ${LAESAGO_DEMO_PASSWORD:-change-me}
     depends_on:
       db:
         condition: service_healthy

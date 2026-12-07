@@ -20,19 +20,25 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.MailSender;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
-      "laesago.demo.password=test-password",
       "laesago.contact.from=platform@example.test",
       "laesago.contact.to=manager@example.test"
     })
-@ActiveProfiles("demo")
+@ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
+@Sql(
+    scripts = "/fixtures/accounts-and-offers.sql",
+    executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class WorkflowTests {
   @LocalServerPort int port;
   @Autowired JdbcTemplate db;
@@ -42,6 +48,14 @@ class WorkflowTests {
       """
       {"title":"First offer","price":15000,"category":"Car","brand":"Volvo","model":"XC60"}
       """;
+
+  @DynamicPropertySource
+  static void accountPasswords(DynamicPropertyRegistry registry) {
+    var hash = new BCryptPasswordEncoder().encode("test-password");
+    for (var account : new String[] {"demo-buyer", "demo-seller", "demo-manager", "demo-risk"}) {
+      registry.add("laesago.auth.password-hashes[" + account + "]", () -> hash);
+    }
+  }
 
   class Browser {
     private final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
