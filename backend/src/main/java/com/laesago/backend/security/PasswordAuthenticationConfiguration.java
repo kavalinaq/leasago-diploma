@@ -8,9 +8,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PasswordAuthenticationConfiguration.AccountPasswords.class)
@@ -25,18 +25,18 @@ class PasswordAuthenticationConfiguration {
 
   @Bean
   UserDetailsService passwordAccounts(AccountPasswords configured) {
-    var hashes = configured.passwordHashes();
-    hashes.forEach((username, hash) -> {
-      if (username.isBlank() || !BCRYPT.matcher(hash).matches()) {
-        throw new IllegalArgumentException("Account passwords must be configured as BCrypt hashes");
-      }
-    });
-
-    return username -> {
-      var hash = hashes.get(username);
-      if (hash == null) throw new UsernameNotFoundException("Account credentials unavailable");
-      return User.withUsername(username).password(hash).authorities("ACCOUNT").build();
-    };
+    var users = new InMemoryUserDetailsManager();
+    configured
+        .passwordHashes()
+        .forEach((username, hash) -> {
+          if (username.isBlank() || !BCRYPT.matcher(hash).matches()) {
+            throw new IllegalArgumentException(
+                "Account passwords must be configured as BCrypt hashes");
+          }
+          users.createUser(
+              User.withUsername(username).password(hash).authorities("ACCOUNT").build());
+        });
+    return users;
   }
 
   @ConfigurationProperties("laesago.auth")

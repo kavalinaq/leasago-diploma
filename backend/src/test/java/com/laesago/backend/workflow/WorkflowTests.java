@@ -117,11 +117,13 @@ class WorkflowTests {
             .build();
     assertThat(buyer.client.send(missingCsrf, HttpResponse.BodyHandlers.discarding()).statusCode())
         .isEqualTo(403);
-    assertThat(
-            buyer
-                .request("POST", session, "username=demo-buyer&password=incorrect", form)
-                .statusCode())
-        .isEqualTo(401);
+    var wrongPassword =
+        buyer.request("POST", session, "username=demo-buyer&password=incorrect", form);
+    var unknownAccount =
+        buyer.request("POST", session, "username=unknown&password=incorrect", form);
+    assertThat(wrongPassword.statusCode()).isEqualTo(401);
+    assertThat(unknownAccount.statusCode()).isEqualTo(wrongPassword.statusCode());
+    assertThat(unknownAccount.body()).isEqualTo(wrongPassword.body());
     assertThat(
             buyer
                 .request("POST", session, "username=demo-buyer&password=test-password", form)
